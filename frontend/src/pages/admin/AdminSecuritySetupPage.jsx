@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { m } from 'framer-motion';
 import Button from '../../components/ui/Button';
@@ -13,6 +13,8 @@ import {
   enableMfa,
 } from '../../services/adminAuthService';
 import { createPasskey, isPasskeySupported } from '../../utils/passkey';
+import { useToast } from '../../contexts/ToastContext';
+import { apiErrorText, fieldErrorsFromApi, focusFirstInvalid, invalidInputClass } from '../../components/admin/formFeedback';
 
 // The provisioning URI contains the TOTP secret, so the QR code is drawn in
 // the browser; it must never be sent to a third-party QR service.
@@ -32,11 +34,14 @@ const TotpQrCode = ({ uri }) => {
 
 const AdminSecuritySetupPage = () => {
   const navigate = useNavigate();
+  const toast = useToast();
+  const formRef = useRef(null);
   const { user, isAuthenticated } = useAuthStore();
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [mfaSecret, setMfaSecret] = useState(null);
   const [mfaCode, setMfaCode] = useState('');
+  const [codeError, setCodeError] = useState('');
   const [error, setError] = useState(null);
   const [passkeyDone, setPasskeyDone] = useState(false);
   const [mfaDone, setMfaDone] = useState(false);
@@ -99,17 +104,24 @@ const AdminSecuritySetupPage = () => {
   const handleMfaVerify = async (e) => {
     e?.preventDefault();
     if (!mfaCode || mfaCode.length < 6) {
-      setError('Enter the 6-digit code from your authenticator app');
+      setError(null);
+      setCodeError('Enter the 6-digit code from your authenticator app');
+      requestAnimationFrame(() => focusFirstInvalid(formRef.current));
       return;
     }
     setError(null);
+    setCodeError('');
     try {
       await enableMfa(mfaCode);
       setMfaDone(true);
       setMfaCode('');
       if (!status?.needsPasskey || passkeyDone) navigate('/admin/dashboard', { replace: true });
     } catch (err) {
-      setError(err.response?.data?.detail || err.message || 'Invalid code');
+      const text = apiErrorText(err, 'Invalid code');
+      const mapped = fieldErrorsFromApi(err, ['code']);
+      setCodeError(mapped.code || text);
+      toast.error(text);
+      requestAnimationFrame(() => focusFirstInvalid(formRef.current));
     }
   };
 
@@ -194,7 +206,7 @@ const AdminSecuritySetupPage = () => {
               {mfaDone ? (
                 <p className="text-dark-200">2FA is enabled.</p>
               ) : mfaSecret ? (
-                <form onSubmit={handleMfaVerify} className="space-y-4">
+                <form ref={formRef} onSubmit={handleMfaVerify} className="space-y-4">
                   <p className="text-dark-200 text-sm">
                     Scan the QR code with your authenticator app (Google Authenticator, Authy, etc.), then enter the 6-digit code.
                   </p>
@@ -204,13 +216,19 @@ const AdminSecuritySetupPage = () => {
                     </div>
                   )}
                   <Input
+                    id="code"
                     label="Verification code"
                     type="text"
                     inputMode="numeric"
                     maxLength={6}
                     placeholder="000000"
                     value={mfaCode}
-                    onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))}
+                    error={codeError}
+                    className={invalidInputClass(!!codeError)}
+                    onChange={(e) => {
+                      setMfaCode(e.target.value.replace(/\D/g, ''));
+                      if (codeError) setCodeError('');
+                    }}
                   />
                   <Button type="submit" variant="primary" className="w-full">
                     Verify and Enable

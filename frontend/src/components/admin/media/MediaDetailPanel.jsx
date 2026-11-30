@@ -10,6 +10,8 @@ import {
   deleteMediaFiles, deleteMediaVersion, detachMedia, getMediaDetails, renameMedia, replaceMedia, restoreMediaVersion,
 } from '../../../services/mediaManagerService';
 import { errorMessage, formatDate, formatSize, isEditableImage } from './mediaFormat';
+import { FieldError } from '../formFeedback.jsx';
+import { apiErrorText, fieldErrorsFromApi, focusFirstInvalid, invalidInputClass } from '../formFeedback';
 import { fieldLabel, recordLink } from './recordLinks';
 import DocumentCover from './DocumentCover';
 
@@ -77,6 +79,8 @@ export default function MediaDetailPanel({ kind, url, onClose, onChanged, onEdit
   const [confirm, setConfirm] = useState(null);
   const [detachToo, setDetachToo] = useState(false);
   const [newName, setNewName] = useState('');
+  const [nameError, setNameError] = useState('');
+  const renameRef = useRef(null);
   const replaceInput = useRef(null);
   const seq = useRef(0);
 
@@ -129,12 +133,24 @@ export default function MediaDetailPanel({ kind, url, onClose, onChanged, onEdit
     onChanged({ type: 'replaced', url: data.url, newUrl: res.url });
   });
 
-  const renameFile = () => act('rename', async () => {
-    const res = await renameMedia(kind, data.url, newName);
-    toast.success(`Renamed. ${res.updated?.length ? `${recordCount(res.updated.length)} updated to the new name.` : 'Nothing was using it yet.'}`);
-    setConfirm(null);
-    onChanged({ type: 'renamed', url: data.url, newUrl: res.url });
-  });
+  const renameFile = async () => {
+    setBusy('rename');
+    try {
+      const res = await renameMedia(kind, data.url, newName);
+      toast.success(`Renamed. ${res.updated?.length ? `${recordCount(res.updated.length)} updated to the new name.` : 'Nothing was using it yet.'}`);
+      setNameError('');
+      setConfirm(null);
+      onChanged({ type: 'renamed', url: data.url, newUrl: res.url });
+    } catch (err) {
+      const text = apiErrorText(err, 'Could not rename');
+      const mapped = fieldErrorsFromApi(err, ['name']);
+      setNameError(mapped.name || text);
+      toast.error(text);
+      requestAnimationFrame(() => focusFirstInvalid(renameRef.current));
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const detachOne = (usage) => act(`detach-${usage.model}-${usage.id}`, async () => {
     await detachMedia(kind, data.url, [{ model: usage.model, id: usage.id }]);
@@ -266,7 +282,7 @@ export default function MediaDetailPanel({ kind, url, onClose, onChanged, onEdit
                 {canEdit && data.on_disk && data.url.startsWith('/uploads/') && (
                   <button
                     type="button"
-                    onClick={() => { setNewName(data.filename.replace(/\.[^.]+$/, '')); setConfirm({ type: 'rename' }); }}
+                    onClick={() => { setNewName(data.filename.replace(/\.[^.]+$/, '')); setNameError(''); setConfirm({ type: 'rename' }); }}
                     disabled={Boolean(busy)}
                     className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-dark-600 px-3 text-sm font-medium text-dark-50 hover:bg-dark-500 disabled:opacity-50"
                   >
@@ -447,19 +463,25 @@ export default function MediaDetailPanel({ kind, url, onClose, onChanged, onEdit
             busy={busy === 'rename'}
             disabled={!newName.trim() || newName.trim() === data.filename.replace(/\.[^.]+$/, '')}
             onConfirm={renameFile}
-            onCancel={() => setConfirm(null)}
+            onCancel={() => { setNameError(''); setConfirm(null); }}
           >
-            <form onSubmit={(e) => { e.preventDefault(); if (newName.trim() && !busy) renameFile(); }} className="flex items-center gap-1">
-              <input
-                autoFocus
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                onFocus={(e) => e.target.select()}
-                maxLength={120}
-                aria-label="New file name"
-                className="min-w-0 flex-1 rounded-lg border border-dark-500 bg-dark-800 px-3 py-2 text-sm text-dark-50 focus:border-primary-500 focus:outline-none"
-              />
-              <span className="text-dark-300">.{data.filename.split('.').pop()}</span>
+            <form onSubmit={(e) => { e.preventDefault(); if (newName.trim() && !busy) renameFile(); }} className={`flex gap-1 ${nameError ? 'items-start' : 'items-center'}`}>
+              <div ref={renameRef} className="min-w-0 flex-1">
+                <input
+                  id="media-rename-name"
+                  autoFocus
+                  value={newName}
+                  onChange={(e) => { setNewName(e.target.value); if (nameError) setNameError(''); }}
+                  onFocus={(e) => e.target.select()}
+                  maxLength={120}
+                  aria-label="New file name"
+                  aria-invalid={nameError ? true : undefined}
+                  aria-describedby={nameError ? 'media-rename-name-error' : undefined}
+                  className={`w-full rounded-lg border border-dark-500 bg-dark-800 px-3 py-2 text-sm text-dark-50 focus:border-primary-500 focus:outline-none ${invalidInputClass(!!nameError)}`}
+                />
+                <FieldError id="media-rename-name" error={nameError} />
+              </div>
+              <span className={`text-dark-300 ${nameError ? 'pt-2' : ''}`}>.{data.filename.split('.').pop()}</span>
             </form>
             <p className="text-xs text-dark-300">
               Letters, numbers, dashes and underscores; spaces become dashes.

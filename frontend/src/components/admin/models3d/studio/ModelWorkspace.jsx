@@ -27,7 +27,8 @@ import {
   Field, InfoRows, SearchInput, Section, Segmented, Slider, inputClass,
 } from './ui';
 import { formatBytes, formatCount } from './format';
-import { apiErrorText } from '../../formFeedback';
+import { FieldError } from '../../formFeedback.jsx';
+import { apiErrorText, fieldErrorsFromApi, focusFirstInvalid, invalidInputClass } from '../../formFeedback';
 
 const TABS = [
   { value: 'configure', label: 'Configure' },
@@ -573,16 +574,30 @@ function PartInspector({ part, slot, override, onSlot, onClear }) {
 
 function ModelInspector({ model, scene, onSaved, onThumbnail, onDelete }) {
   const toast = useToast();
+  const nameRef = useRef(null);
   const [name, setName] = useState(model.name);
-  useEffect(() => setName(model.name), [model.name]);
+  const [nameError, setNameError] = useState('');
+  useEffect(() => {
+    setName(model.name);
+    setNameError('');
+  }, [model.id, model.name]);
 
   const saveName = async () => {
     const next = name.trim();
-    if (!next || next === model.name) return setName(model.name);
+    if (!next || next === model.name) {
+      setName(model.name);
+      setNameError('');
+      return undefined;
+    }
     try {
       onSaved(await updateModel(model.id, { name: next }));
+      setNameError('');
     } catch (err) {
-      toast.error(apiErrorText(err, 'Could not rename'));
+      const text = apiErrorText(err, 'Could not rename');
+      const mapped = fieldErrorsFromApi(err, ['name']);
+      setNameError(mapped.name || text);
+      toast.error(text);
+      requestAnimationFrame(() => focusFirstInvalid(nameRef.current));
     }
     return undefined;
   };
@@ -593,13 +608,22 @@ function ModelInspector({ model, scene, onSaved, onThumbnail, onDelete }) {
     <>
       <Section title="Model">
         <Field label="Name">
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onBlur={saveName}
-            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-            className={inputClass}
-          />
+          <div ref={nameRef}>
+            <input
+              id="model-name"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (nameError) setNameError('');
+              }}
+              onBlur={saveName}
+              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+              aria-invalid={nameError ? true : undefined}
+              aria-describedby={nameError ? 'model-name-error' : undefined}
+              className={clsx(inputClass, invalidInputClass(!!nameError))}
+            />
+            <FieldError id="model-name" error={nameError} />
+          </div>
         </Field>
         <div className="mt-2 flex flex-wrap gap-1.5">
           <button type="button" onClick={onThumbnail} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-white/[0.06] px-2.5 text-xs text-dark-50 hover:bg-white/[0.1]">

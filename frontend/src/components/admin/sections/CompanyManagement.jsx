@@ -176,6 +176,7 @@ const CompanyManagement = () => {
       console.error('Failed to send invitation:', error);
       
       const detail = apiErrorText(error, 'Failed to send invitation. Please try again.');
+      toast.error(detail);
       if (error.status === 409) {
         setInviteErrors({ email: detail || 'A company with this email already exists' });
       } else if (error.status === 400 && detail.toLowerCase().includes('email')) {

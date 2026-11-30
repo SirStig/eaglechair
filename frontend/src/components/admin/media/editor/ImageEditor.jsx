@@ -14,6 +14,7 @@ import {
 import { fetchImageBlob, getMediaCapabilities, removeBackground, replaceMedia } from '../../../../services/mediaManagerService';
 import { uploadImage } from '../../../../utils/imageUpload';
 import { errorText } from '../mediaFormat';
+import { useToast } from '../../../../contexts/ToastContext';
 
 const MAX_UNDO = 20;
 
@@ -159,6 +160,7 @@ const Section = ({ title, children, hint }) => (
  * onSaved({ url, mode: 'version' | 'copy' }) after a save.
  */
 export default function ImageEditor({ isOpen, onClose, url, filename, folder = 'general', canReplace = true, onSaved }) {
+  const toast = useToast();
   const [history, setHistory] = useState({ items: [], index: 0 });
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(null);
@@ -534,7 +536,9 @@ export default function ImageEditor({ isOpen, onClose, url, filename, folder = '
       }
       onClose();
     } catch (err) {
-      setError(await errorText(err, 'Could not save the image'));
+      const text = await errorText(err, 'Could not save the image');
+      setError(text);
+      toast.error(text);
     } finally {
       setBusy(null);
     }

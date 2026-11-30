@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Loader2, ChevronLeft, ChevronUp, Search, Trash2, Check } from 'lucide-react';
 import { useToast } from '../../../contexts/ToastContext';
-import { apiErrorText } from '../formFeedback';
+import { FieldError } from '../formFeedback.jsx';
+import { apiErrorText, focusFirstInvalid, invalidInputClass } from '../formFeedback';
 import { bulkEdit } from '../../../services/bulkService';
 import FloatingDock from './FloatingDock';
 import FitLabel from './FitLabel';
@@ -73,11 +74,17 @@ export default function BulkActionBar({
   const [panel, setPanel] = useState(null);
   const [query, setQuery] = useState('');
   const [inputValue, setInputValue] = useState('');
+  const [inputError, setInputError] = useState('');
+  const inputFormRef = useRef(null);
   // Ticked values while a `multiple` pick list is open
   const [picked, setPicked] = useState([]);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { can, permissions } = useAdminPermissions();
+
+  useEffect(() => {
+    if (panel?.step === 'input' && inputError) focusFirstInvalid(inputFormRef.current);
+  }, [panel, inputError]);
 
   const visibleOptions = useMemo(() => {
     const options = panel?.action.options || [];
@@ -102,6 +109,7 @@ export default function BulkActionBar({
     setPanel(null);
     setQuery('');
     setInputValue('');
+    setInputError('');
     setPicked([]);
   };
 
@@ -130,7 +138,12 @@ export default function BulkActionBar({
       selection.clear();
       await onDone?.();
     } catch (err) {
-      toast.error(apiErrorText(err, 'Bulk edit failed'));
+      const text = apiErrorText(err, 'Bulk edit failed');
+      toast.error(text);
+      if (action.input) {
+        setInputError(text);
+        setPanel({ action, step: 'input' });
+      }
     } finally {
       setBusy(false);
     }
@@ -318,22 +331,32 @@ export default function BulkActionBar({
 
         {panel?.step === 'input' && (
           <form
-            className="flex flex-wrap items-center gap-2"
+            ref={inputFormRef}
+            className="flex flex-wrap items-start gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               if (inputValue === '') return;
               choose(panel.action, inputValue);
             }}
           >
-            <input
-              autoFocus
-              type={panel.action.input.type || 'text'}
-              step={panel.action.input.step}
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              placeholder={panel.action.input.placeholder}
-              className="min-w-0 flex-1 rounded-lg border border-dark-600 bg-dark-700 px-3 py-2 text-sm text-dark-50 outline-none focus:border-primary-500"
-            />
+            <div className="min-w-0 flex-1">
+              <input
+                id="bulk-value"
+                autoFocus
+                type={panel.action.input.type || 'text'}
+                step={panel.action.input.step}
+                value={inputValue}
+                onChange={(e) => {
+                  setInputValue(e.target.value);
+                  if (inputError) setInputError('');
+                }}
+                placeholder={panel.action.input.placeholder}
+                aria-invalid={inputError ? true : undefined}
+                aria-describedby={inputError ? 'bulk-value-error' : undefined}
+                className={`w-full rounded-lg border border-dark-600 bg-dark-700 px-3 py-2 text-sm text-dark-50 outline-none focus:border-primary-500 ${invalidInputClass(!!inputError)}`}
+              />
+              <FieldError id="bulk-value" error={inputError} />
+            </div>
             <button
               type="submit"
               disabled={busy || inputValue === ''}

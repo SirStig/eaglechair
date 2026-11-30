@@ -23,7 +23,8 @@ import {
   Field, InfoRows, SearchInput, Section, Segmented, Slider, Toggle, inputClass,
 } from './ui';
 import { formatBytes } from './format';
-import { apiErrorText } from '../../formFeedback';
+import { FieldError } from '../../formFeedback.jsx';
+import { apiErrorText, fieldErrorsFromApi, focusFirstInvalid, invalidInputClass } from '../../formFeedback';
 
 const SHAPES = [
   { value: 'sphere', label: 'Sphere' },
@@ -72,6 +73,8 @@ export default function MaterialWorkspace({ library, setLibrary, refreshLibrary,
   const [previewOption, setPreviewOption] = useState(null); // { source, item }
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [applyError, setApplyError] = useState(null);
+  const [saveErrors, setSaveErrors] = useState({});
+  const inspectorRef = useRef(null);
 
   const all = useMemo(() => Object.values(index), [index]);
   const selected = index[selectedId] || index['builtin:fabric'];
@@ -81,6 +84,7 @@ export default function MaterialWorkspace({ library, setLibrary, refreshLibrary,
     setDraft(draftOf(selected));
     setPreviewOption(null);
     setPreviewColor(null);
+    setSaveErrors({});
     // Re-seed only when switching materials, not when the same one is saved
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.id]);
@@ -155,11 +159,27 @@ export default function MaterialWorkspace({ library, setLibrary, refreshLibrary,
         const updated = await updateMaterial(selected.id, draft);
         setLibrary((l) => ({ ...l, materials: l.materials.map((m) => (m.id === updated.id ? updated : m)) }));
       }
+      setSaveErrors({});
       toast.success('Material saved');
     } catch (err) {
-      toast.error(apiErrorText(err, 'Save failed'));
+      const text = apiErrorText(err, 'Save failed');
+      const mapped = fieldErrorsFromApi(err, ['name', 'kind']);
+      if (!Object.keys(mapped).length) {
+        if (selected.builtin) mapped._form = text;
+        else mapped.name = text;
+      }
+      setSaveErrors(mapped);
+      toast.error(text);
+      requestAnimationFrame(() => focusFirstInvalid(inspectorRef.current));
     }
   };
+
+  const clearSaveError = (field) => setSaveErrors((prev) => {
+    if (!prev[field]) return prev;
+    const next = { ...prev };
+    delete next[field];
+    return next;
+  });
 
   const handleDelete = async () => {
     try {
@@ -294,27 +314,41 @@ export default function MaterialWorkspace({ library, setLibrary, refreshLibrary,
 
       {/* Right: inspector */}
       <aside className="flex min-h-0 flex-col border-white/[0.06] bg-dark-900 lg:border-l">
-        <div className="min-h-0 flex-1 overflow-y-auto pb-20">
+        <div ref={inspectorRef} className="min-h-0 flex-1 overflow-y-auto pb-20">
           {selected && draft && (
             <>
               <Section title="Material">
                 <Field label="Name">
                   <input
+                    id="material-name"
                     value={draft.name}
                     disabled={selected.builtin}
-                    onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
-                    className={clsx(inputClass, 'disabled:opacity-60')}
+                    onChange={(e) => {
+                      clearSaveError('name');
+                      setDraft((d) => ({ ...d, name: e.target.value }));
+                    }}
+                    aria-invalid={saveErrors.name ? true : undefined}
+                    aria-describedby={saveErrors.name ? 'material-name-error' : undefined}
+                    className={clsx(inputClass, invalidInputClass(!!saveErrors.name), 'disabled:opacity-60')}
                   />
+                  <FieldError id="material-name" error={saveErrors.name} />
                 </Field>
                 <Field label="Kind">
                   <select
+                    id="material-kind"
                     value={draft.kind}
                     disabled={selected.builtin}
-                    onChange={(e) => setDraft((d) => ({ ...d, kind: e.target.value }))}
-                    className={clsx(inputClass, 'disabled:opacity-60')}
+                    onChange={(e) => {
+                      clearSaveError('kind');
+                      setDraft((d) => ({ ...d, kind: e.target.value }));
+                    }}
+                    aria-invalid={saveErrors.kind ? true : undefined}
+                    aria-describedby={saveErrors.kind ? 'material-kind-error' : undefined}
+                    className={clsx(inputClass, invalidInputClass(!!saveErrors.kind), 'disabled:opacity-60')}
                   >
                     {KIND_KEYS.map((k) => <option key={k} value={k}>{KINDS[k].group} · {KINDS[k].label}</option>)}
                   </select>
+                  <FieldError id="material-kind" error={saveErrors.kind} />
                 </Field>
                 {!selected.swatch && (
                   <Toggle
@@ -455,9 +489,10 @@ export default function MaterialWorkspace({ library, setLibrary, refreshLibrary,
           )}
         </div>
         {dirty && (
-          <div className="flex items-center gap-2 border-t border-white/[0.06] bg-dark-800 px-3 py-2.5">
+          <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] bg-dark-800 px-3 py-2.5">
+            {saveErrors._form && <p className="w-full text-xs text-red-300" role="alert">{saveErrors._form}</p>}
             <span className="flex-1 text-xs text-dark-100">Unsaved changes</span>
-            <button type="button" onClick={() => setDraft(draftOf(selected))} className="h-8 rounded-md px-2.5 text-xs text-dark-100 hover:bg-white/[0.06]">Revert</button>
+            <button type="button" onClick={() => { setSaveErrors({}); setDraft(draftOf(selected)); }} className="h-8 rounded-md px-2.5 text-xs text-dark-100 hover:bg-white/[0.06]">Revert</button>
             <button type="button" onClick={save} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary-500 px-3 text-xs font-semibold text-dark-950 hover:bg-primary-400">
               <Save className="h-3.5 w-3.5" />Save
             </button>

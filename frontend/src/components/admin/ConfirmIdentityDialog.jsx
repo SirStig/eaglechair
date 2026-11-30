@@ -5,30 +5,41 @@ import Button from '../ui/Button';
 import apiClient from '../../config/apiClient';
 import { registerIdentityConfirmationHandler } from '../../services/identityConfirmation';
 import { getPasskey, isPasskeySupported } from '../../utils/passkey';
+import { useToast } from '../../contexts/ToastContext';
+import { FieldError } from './formFeedback.jsx';
+import { apiErrorText, fieldErrorsFromApi, focusFirstInvalid, invalidInputClass } from './formFeedback';
 
 const CONFIRM_URL = '/api/v1/auth/admin/confirm';
-
-const errorText = (error, fallback) =>
-  error?.data?.message || error?.data?.detail || error?.message || fallback;
 
 /**
  * "Confirm it's you" prompt for dangerous admin actions. Mounted once in
  * AdminShell; opened by apiClient through services/identityConfirmation.js.
  */
 export default function ConfirmIdentityDialog() {
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState(null); // { hasPasskey, hasMfa }
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const resolveRef = useRef(null);
+  const formRef = useRef(null);
+
+  const clearField = (field) => setFieldErrors((prev) => {
+    if (!prev[field]) return prev;
+    const next = { ...prev };
+    delete next[field];
+    return next;
+  });
 
   const finish = useCallback((confirmed) => {
     setOpen(false);
     setPassword('');
     setCode('');
     setError('');
+    setFieldErrors({});
     setBusy(false);
     const resolve = resolveRef.current;
     resolveRef.current = null;
@@ -39,6 +50,7 @@ export default function ConfirmIdentityDialog() {
     resolveRef.current = resolve;
     setStatus(null);
     setError('');
+    setFieldErrors({});
     setOpen(true);
     apiClient.get(CONFIRM_URL)
       .then(setStatus)
@@ -59,7 +71,7 @@ export default function ConfirmIdentityDialog() {
       await apiClient.post(CONFIRM_URL, { passkey: { challengeId, credential } });
       finish(true);
     } catch (err) {
-      setError(err?.name === 'NotAllowedError' ? 'Passkey check was cancelled' : errorText(err, 'Passkey could not be verified'));
+      setError(err?.name === 'NotAllowedError' ? 'Passkey check was cancelled' : apiErrorText(err, 'Passkey could not be verified'));
       setBusy(false);
     }
   };
@@ -69,6 +81,7 @@ export default function ConfirmIdentityDialog() {
     if (!password) return;
     setBusy(true);
     setError('');
+    setFieldErrors({});
     try {
       await apiClient.post(CONFIRM_URL, {
         password,
@@ -76,7 +89,15 @@ export default function ConfirmIdentityDialog() {
       });
       finish(true);
     } catch (err) {
-      setError(errorText(err, 'Could not confirm your identity'));
+      const text = apiErrorText(err, 'Could not confirm your identity');
+      const mapped = fieldErrorsFromApi(err, ['password', 'two_factor_code']);
+      if (!mapped.password && !mapped.two_factor_code) {
+        if (/code|authenticator|two-factor|2fa/i.test(text) && status?.hasMfa) mapped.two_factor_code = text;
+        else mapped.password = text;
+      }
+      setFieldErrors(mapped);
+      toast.error(text);
+      requestAnimationFrame(() => focusFirstInvalid(formRef.current));
       setBusy(false);
     }
   };
@@ -116,30 +137,38 @@ export default function ConfirmIdentityDialog() {
               </>
             )}
 
-            <form onSubmit={confirmWithPassword} className="space-y-3">
+            <form ref={formRef} onSubmit={confirmWithPassword} className="space-y-3">
               <label className="block">
                 <span className="mb-1 block text-sm text-dark-200">Password</span>
                 <input
+                  id="password"
                   type="password"
                   autoComplete="current-password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => { setPassword(e.target.value); clearField('password'); }}
                   autoFocus={!showPasskey}
-                  className="w-full rounded-lg border border-dark-600 bg-dark-700 px-3 py-2 text-dark-50 outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                  aria-invalid={fieldErrors.password ? true : undefined}
+                  aria-describedby={fieldErrors.password ? 'password-error' : undefined}
+                  className={`w-full rounded-lg border border-dark-600 bg-dark-700 px-3 py-2 text-dark-50 outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 ${invalidInputClass(!!fieldErrors.password)}`}
                 />
+                <FieldError id="password" error={fieldErrors.password} />
               </label>
               {status.hasMfa && (
                 <label className="block">
                   <span className="mb-1 block text-sm text-dark-200">Authenticator code</span>
                   <input
+                    id="two_factor_code"
                     type="text"
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     maxLength={8}
                     value={code}
-                    onChange={(e) => setCode(e.target.value.replace(/\s/g, ''))}
-                    className="w-full rounded-lg border border-dark-600 bg-dark-700 px-3 py-2 tracking-widest text-dark-50 outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                    onChange={(e) => { setCode(e.target.value.replace(/\s/g, '')); clearField('two_factor_code'); }}
+                    aria-invalid={fieldErrors.two_factor_code ? true : undefined}
+                    aria-describedby={fieldErrors.two_factor_code ? 'two_factor_code-error' : undefined}
+                    className={`w-full rounded-lg border border-dark-600 bg-dark-700 px-3 py-2 tracking-widest text-dark-50 outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 ${invalidInputClass(!!fieldErrors.two_factor_code)}`}
                   />
+                  <FieldError id="two_factor_code" error={fieldErrors.two_factor_code} />
                 </label>
               )}
 

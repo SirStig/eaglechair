@@ -1,11 +1,12 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle, ChevronDown, ChevronRight, Download, Edit, FileSpreadsheet,
   FileText, Loader2, Search, X,
 } from 'lucide-react';
 import Card from '../../ui/Card';
-import { apiErrorText } from '../formFeedback';
+import { FieldError } from '../formFeedback.jsx';
+import { apiErrorText, focusFirstInvalid, invalidInputClass } from '../formFeedback';
 import Button from '../../ui/Button';
 import ResponsiveImage from '../../ui/ResponsiveImage';
 import { resolveImageUrl, formatStockStatus } from '../../../utils/apiHelpers';
@@ -38,34 +39,71 @@ const errorText = (error, fallback) => apiErrorText(error, fallback);
 const EditableText = ({ value, onSave, className = '', placeholder = '—' }) => {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value || '');
+  const [error, setError] = useState('');
+  const inputRef = useRef(null);
+  const cancelRef = useRef(false);
+  const fieldId = useId();
 
   const commit = async () => {
-    setEditing(false);
+    if (cancelRef.current) {
+      cancelRef.current = false;
+      return;
+    }
     const next = draft.trim();
-    if (next && next !== (value || '')) await onSave(next);
-    else setDraft(value || '');
+    if (!next || next === (value || '')) {
+      setDraft(value || '');
+      setError('');
+      setEditing(false);
+      return;
+    }
+    const message = await onSave(next);
+    if (message) {
+      setError(message);
+      setEditing(true);
+      requestAnimationFrame(() => focusFirstInvalid(inputRef.current?.parentElement));
+    } else {
+      setError('');
+      setEditing(false);
+    }
   };
 
   if (editing) {
     return (
-      <input
-        autoFocus
-        className={`${INPUT} py-1 w-full`}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur();
-          if (e.key === 'Escape') { setDraft(value || ''); setEditing(false); }
-        }}
-      />
+      <>
+        <input
+          ref={inputRef}
+          id={fieldId}
+          autoFocus
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${fieldId}-error` : undefined}
+          className={`${INPUT} py-1 w-full ${invalidInputClass(!!error)}`}
+          value={draft}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            if (error) setError('');
+          }}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+            if (e.key === 'Escape') {
+              cancelRef.current = true;
+              setDraft(value || '');
+              setError('');
+              setEditing(false);
+            }
+          }}
+        />
+        <span className="block whitespace-normal">
+          <FieldError id={fieldId} error={error} />
+        </span>
+      </>
     );
   }
   return (
     <button
       type="button"
       title="Click to edit"
-      onClick={() => { setDraft(value || ''); setEditing(true); }}
+      onClick={() => { cancelRef.current = false; setDraft(value || ''); setError(''); setEditing(true); }}
       className={`text-left hover:bg-dark-700 rounded px-1 -mx-1 ${className}`}
     >
       {value || <span className="text-dark-400">{placeholder}</span>}
@@ -182,8 +220,11 @@ const ProductRegister = () => {
       await updateProduct(product.id, changes);
       patchLocalProduct(product.id, changes);
       toast.success(`${modelLabel(product)} updated`);
+      return '';
     } catch (error) {
-      toast.error(errorText(error, 'Update failed'));
+      const text = errorText(error, 'Update failed');
+      toast.error(text);
+      return text;
     }
   };
 
@@ -191,8 +232,11 @@ const ProductRegister = () => {
     try {
       const saved = await updateVariation(variation.id, changes);
       patchLocalVariation(product.id, variation.id, saved);
+      return '';
     } catch (error) {
-      toast.error(errorText(error, 'Update failed'));
+      const text = errorText(error, 'Update failed');
+      toast.error(text);
+      return text;
     }
   };
 
