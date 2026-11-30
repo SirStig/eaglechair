@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import Card from '../../ui/Card';
 import Button from '../../ui/Button';
 import { useToast } from '../../../contexts/ToastContext';
@@ -44,6 +44,14 @@ import {
   variationAnchor,
   variationKey,
 } from './productVariations';
+import { FieldError } from '../formFeedback.jsx';
+import {
+  apiErrorText,
+  fieldErrorsFromApi,
+  invalidInputClass,
+  productSaveErrors,
+  variationIssuesFromApi,
+} from '../formFeedback';
 
 // Gallery entries may be plain URLs or objects like { url, ... }.
 const imageUrlOf = (img) => (typeof img === 'string' ? img : img?.url);
@@ -92,6 +100,16 @@ const OptionGroupHeading = ({ label, enabled, onChange, extra }) => (
 );
 
 const rowKey = (row) => row.key;
+
+const PRODUCT_FIELDS = ['name', 'model_number', 'slug', 'category_id', 'model_suffix'];
+
+const productFieldProps = (field, className, errors) => ({
+  id: `product-${field}`,
+  'aria-invalid': errors[field] ? true : undefined,
+  'aria-describedby': errors[field] ? `product-${field}-error` : undefined,
+  className: `${className} ${invalidInputClass(!!errors[field])}`.trim(),
+});
+
 // Variations open by default when there are only a few
 const OPEN_ALL_UP_TO = 3;
 let newVariationSeq = 0;
@@ -159,6 +177,9 @@ const ProductEditor = ({ product, onBack }) => {
     material_sources: Array.isArray(product?.material_sources) ? product.material_sources : [],
   });
   const [saving, setSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [variationErrors, setVariationErrors] = useState({});
+  const pendingFocus = useRef(null);
 
   // Dropdowns data
   const [categories, setCategories] = useState([]);
@@ -354,6 +375,12 @@ const ProductEditor = ({ product, onBack }) => {
 
   // The primary category always stays part of the assigned set
   const handlePrimaryCategoryChange = (categoryId) => {
+    setFieldErrors((prev) => {
+      if (!prev.category_id) return prev;
+      const next = { ...prev };
+      delete next.category_id;
+      return next;
+    });
     setFormData((prev) => {
       const categoryIds = (prev.category_ids || []).filter((id) => id !== categoryId);
       return {
@@ -458,8 +485,18 @@ const ProductEditor = ({ product, onBack }) => {
     setScrollToVariation(key);
     setLinkedVariation(typeof key === 'number' ? key : null);
   };
-  const updateVariation = (index, patch) =>
+  const updateVariation = (index, patch) => {
+    if (Object.prototype.hasOwnProperty.call(patch, 'sku')) {
+      setVariationErrors((prev) => {
+        const key = variationKey(variations[index] || {}, index);
+        if (!prev[key]) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }
     setVariations((prev) => prev.map((v, i) => (i === index ? { ...v, ...patch } : v)));
+  };
   // patchFor(variation) returns the fields to change on each variation in keys
   const patchVariations = (keys, patchFor) => {
     const picked = new Set(keys);
@@ -584,16 +621,63 @@ const ProductEditor = ({ product, onBack }) => {
     // patchVariations / removeVariations only call the stable setVariations
   }, [finishes, upholsteries, colors, families]);
 
+  const revealSaveIssues = (fields, variationErrs) => {
+    setFieldErrors(fields);
+    setVariationErrors(variationErrs);
+    const firstField = PRODUCT_FIELDS.find((key) => fields[key]);
+    if (firstField) {
+      setActiveTab('basic');
+      pendingFocus.current = `product-${firstField}`;
+      return;
+    }
+    const keys = Object.keys(variationErrs);
+    if (keys.length) {
+      setActiveTab('variations');
+      setVariationFilter('');
+      setExpandedVariations((prev) => new Set([...prev, ...keys]));
+      pendingFocus.current = `variation-sku-${keys[0]}`;
+    }
+  };
+
+  useEffect(() => {
+    const id = pendingFocus.current;
+    if (!id) return;
+    const el = document.getElementById(id);
+    if (!el) return;
+    pendingFocus.current = null;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    try {
+      el.focus({ preventScroll: true });
+    } catch {
+      el.focus();
+    }
+  }, [activeTab, expandedVariations, fieldErrors, variationErrors, variationFilter]);
+
   const handleSave = async () => {
+    const categoryId = formData.category_id || (formData.category_ids || []).find(Boolean) || null;
+    const clientIssues = productSaveErrors({ ...formData, category_id: categoryId }, variations, variationKey);
+    if (Object.keys(clientIssues.fields).length || Object.keys(clientIssues.variationErrors).length) {
+      revealSaveIssues(clientIssues.fields, clientIssues.variationErrors);
+      toast.error('Please fix the highlighted fields.');
+      return;
+    }
+
+    setFieldErrors({});
+    setVariationErrors({});
     setSaving(true);
     try {
       const hoverImages = (formData.hover_images || []).filter((u) => u && String(u).trim());
       const dedupe = (ids) => ids.filter((id, index, all) => id && all.indexOf(id) === index);
+      const categoryIds = dedupe([formData.category_id, ...(formData.category_ids || [])]);
+      const subcategoryIds = dedupe([formData.subcategory_id, ...(formData.subcategory_ids || [])]);
       const saveData = {
         ...formData,
+        // A checkbox-only category still counts as the primary
+        category_id: formData.category_id || categoryIds[0] || null,
+        subcategory_id: formData.subcategory_id || subcategoryIds[0] || null,
         // The primary assignment leads the list the backend stores
-        category_ids: dedupe([formData.category_id, ...(formData.category_ids || [])]),
-        subcategory_ids: dedupe([formData.subcategory_id, ...(formData.subcategory_ids || [])]),
+        category_ids: categoryIds,
+        subcategory_ids: subcategoryIds,
         hover_images: hoverImages,
         images,
         // Saved order is the list order shown in the editor
@@ -615,13 +699,26 @@ const ProductEditor = ({ product, onBack }) => {
       onBack();
     } catch (error) {
       console.error('Failed to save product:', error);
-      toast.error('Failed to save product');
+      const text = apiErrorText(error, 'Failed to save product');
+      toast.error(text);
+      const fields = fieldErrorsFromApi(error, PRODUCT_FIELDS);
+      const variationErrs = variationIssuesFromApi(error, variations, variationKey);
+      if (Object.keys(fields).length || Object.keys(variationErrs).length) {
+        revealSaveIssues(fields, variationErrs);
+      }
     } finally {
       setSaving(false);
     }
   };
 
   const handleChange = (field, value) => {
+    setFieldErrors((prev) => {
+      if (!prev[field] && !(field === 'name' && prev.slug)) return prev;
+      const next = { ...prev };
+      delete next[field];
+      if (field === 'name') delete next.slug;
+      return next;
+    });
     setFormData(prev => {
       const next = { ...prev, [field]: value };
       if (field === 'name') next.slug = slugify(value);
@@ -657,65 +754,69 @@ const ProductEditor = ({ product, onBack }) => {
           <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-medium text-dark-200 mb-2">
+                <label htmlFor="product-name" className="block text-sm font-medium text-dark-200 mb-2">
                   Product Name *
                 </label>
                 <input
                   type="text"
                   value={formData.name}
                   onChange={(e) => handleChange('name', e.target.value)}
-                  className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none"
+                  {...productFieldProps('name', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none', fieldErrors)}
                   placeholder="e.g., Alpine Dining Chair"
                 />
+                <FieldError id="product-name" error={fieldErrors.name} />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-dark-200 mb-2">
+                <label htmlFor="product-model_number" className="block text-sm font-medium text-dark-200 mb-2">
                   Model Number *
                 </label>
                 <input
                   type="text"
                   value={formData.model_number}
                   onChange={(e) => handleChange('model_number', e.target.value)}
-                  className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none"
+                  {...productFieldProps('model_number', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none', fieldErrors)}
                   placeholder="e.g., 6246"
                 />
+                <FieldError id="product-model_number" error={fieldErrors.model_number} />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-dark-200 mb-2">
+                <label htmlFor="product-model_suffix" className="block text-sm font-medium text-dark-200 mb-2">
                   Model Suffix
                 </label>
                 <input
                   type="text"
                   value={formData.model_suffix || ''}
                   onChange={(e) => handleChange('model_suffix', e.target.value)}
-                  className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none"
+                  {...productFieldProps('model_suffix', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none', fieldErrors)}
                   placeholder="e.g., WB.P, P, W"
                 />
+                <FieldError id="product-model_suffix" error={fieldErrors.model_suffix} />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-dark-200 mb-2">
+                <label htmlFor="product-slug" className="block text-sm font-medium text-dark-200 mb-2">
                   Slug *
                 </label>
                 <input
                   type="text"
                   value={formData.slug}
                   onChange={(e) => handleChange('slug', e.target.value)}
-                  className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none"
+                  {...productFieldProps('slug', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none', fieldErrors)}
                   placeholder="alpine-dining-chair"
                 />
+                <FieldError id="product-slug" error={fieldErrors.slug} />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-dark-200 mb-2">
+                <label htmlFor="product-category_id" className="block text-sm font-medium text-dark-200 mb-2">
                   Primary Category *
                 </label>
                 <select
                   value={formData.category_id || ''}
                   onChange={(e) => handlePrimaryCategoryChange(parseInt(e.target.value) || null)}
-                  className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none"
+                  {...productFieldProps('category_id', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none', fieldErrors)}
                 >
                   <option value="">Select Category</option>
                   {categories.map(cat => (
@@ -727,6 +828,7 @@ const ProductEditor = ({ product, onBack }) => {
                 <p className="mt-1 text-xs text-dark-400">
                   Used for the product URL and breadcrumbs.
                 </p>
+                <FieldError id="product-category_id" error={fieldErrors.category_id} />
               </div>
 
               <div>
@@ -1277,6 +1379,7 @@ const ProductEditor = ({ product, onBack }) => {
               families={families}
               categoryNames={categoryNames}
               productSwitches={formData}
+              skuErrors={variationErrors}
             />
           </div>
         );

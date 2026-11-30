@@ -3,6 +3,8 @@ import { formatStockStatus } from '../../../utils/apiHelpers';
 import { SelectAllCheckbox, RowCheckbox } from '../bulk/SelectCheckbox';
 import { OPTION_GROUP_SWITCHES, STOCK_STATUS_OPTIONS, variationAnchor } from './productVariations';
 import FamilyPicker from './FamilyPicker';
+import { FieldError } from '../formFeedback.jsx';
+import { invalidInputClass } from '../formFeedback';
 
 const DIMENSION_FIELDS = [
   { key: 'width', label: 'W (in)' },
@@ -69,6 +71,7 @@ function VariationCard({
   families,
   categoryNames,
   productSwitches,
+  skuError,
 }) {
   const selected = selection.isSelected(rowKey);
   const set = (field, value) => onChange(index, { [field]: value });
@@ -83,7 +86,7 @@ function VariationCard({
     <article
       id={variationAnchor(rowKey)}
       className={`scroll-mt-24 overflow-hidden rounded-xl border transition-colors ${
-        selected ? 'border-primary-500 ring-1 ring-primary-500/40' : 'border-dark-600'
+        skuError ? 'border-red-500 ring-1 ring-red-500/40' : selected ? 'border-primary-500 ring-1 ring-primary-500/40' : 'border-dark-600'
       } ${expanded ? 'bg-dark-800' : 'bg-dark-800/60'}`}
     >
       {/* Summary row: always visible, click to open */}
@@ -106,9 +109,9 @@ function VariationCard({
               {variation.name && <span className="truncate text-sm text-dark-300">{variation.name}</span>}
             </span>
             <span className="mt-1 flex flex-wrap gap-1">
-              {!variation.sku && (
-                <Chip tone="warn">
-                  <AlertTriangle className="mr-1 h-3 w-3" /> SKU required to save
+              {(skuError || !variation.sku) && (
+                <Chip tone={skuError ? 'off' : 'warn'}>
+                  <AlertTriangle className="mr-1 h-3 w-3" /> {skuError || 'SKU required to save'}
                 </Chip>
               )}
               {details.map((d) => <Chip key={d}>{d}</Chip>)}
@@ -161,8 +164,17 @@ function VariationCard({
           <Section title="Identity">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div>
-                <label className={LABEL}>SKU *</label>
-                <input className={INPUT} value={variation.sku || ''} onChange={(e) => set('sku', e.target.value)} placeholder="6246-WB-BLK" />
+                <label htmlFor={`variation-sku-${rowKey}`} className={LABEL}>SKU *</label>
+                <input
+                  id={`variation-sku-${rowKey}`}
+                  aria-invalid={skuError ? true : undefined}
+                  aria-describedby={skuError ? `variation-sku-${rowKey}-error` : undefined}
+                  className={`${INPUT} ${invalidInputClass(!!skuError)}`}
+                  value={variation.sku || ''}
+                  onChange={(e) => set('sku', e.target.value)}
+                  placeholder="6246-WB-BLK"
+                />
+                <FieldError id={`variation-sku-${rowKey}`} error={skuError} />
               </div>
               <div className="md:col-span-2">
                 <label className={LABEL}>
@@ -317,6 +329,7 @@ export default function ProductVariationsTab({
   families,
   categoryNames,
   productSwitches,
+  skuErrors,
 }) {
   const order = rows.map((r) => r.key);
   const unavailable = variations.filter((v) => v.is_available === false).length;
@@ -406,6 +419,7 @@ export default function ProductVariationsTab({
             families={families}
             categoryNames={categoryNames}
             productSwitches={productSwitches}
+            skuError={skuErrors?.[key]}
           />
         ))}
       </div>

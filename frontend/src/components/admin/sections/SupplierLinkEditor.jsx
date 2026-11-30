@@ -6,21 +6,12 @@ import { ExternalLink } from 'lucide-react';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
 import { SUPPLIER_TYPE_OPTIONS } from './supplierLinkTypes';
 import ImagePickerField from '../media/ImagePickerField';
+import { FieldError, useFormFeedback } from '../formFeedback.jsx';
+import { requiredErrors } from '../formFeedback';
 
 const INPUT =
   'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all';
 const LABEL = 'block text-sm font-medium text-dark-200 mb-2';
-
-// FastAPI 422 bodies list field errors; show them as one readable message
-const errorMessage = (error) => {
-  const detail = error?.response?.data?.detail;
-  if (Array.isArray(detail)) {
-    return detail
-      .map((d) => `${(d.loc || []).slice(-1)[0] || 'field'}: ${String(d.msg || '').replace(/^Value error, /, '')}`)
-      .join('; ');
-  }
-  return detail || error?.message || 'Failed to save supplier link';
-};
 
 /**
  * Create / edit one supplier link (an outside catalog we order from on request)
@@ -35,14 +26,21 @@ const SupplierLinkEditor = ({ source, onBack, onSave }) => {
     is_active: source?.is_active !== false,
   });
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const feedback = useFormFeedback();
 
-  const handleChange = (field, value) => setFormData((prev) => ({ ...prev, [field]: value }));
+  const handleChange = (field, value) => {
+    feedback.clear(field);
+    setFormData((prev) => ({ ...prev, [field]: value }));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const errors = requiredErrors(formData, { name: 'Name', url: 'Link' });
+    if (Object.keys(errors).length) {
+      feedback.reveal(errors);
+      return;
+    }
     setSaving(true);
-    setError('');
     const payload = {
       ...formData,
       name: formData.name.trim(),
@@ -58,7 +56,7 @@ const SupplierLinkEditor = ({ source, onBack, onSave }) => {
       }
       onSave();
     } catch (err) {
-      setError(errorMessage(err));
+      feedback.fail(err, ['name', 'url', 'material_type'], 'Failed to save supplier link');
     } finally {
       setSaving(false);
     }
@@ -77,27 +75,21 @@ const SupplierLinkEditor = ({ source, onBack, onSave }) => {
         description="A supplier catalog customers can pick from; we order the material on request."
       />
 
-      <form onSubmit={handleSubmit}>
+      <form ref={feedback.formRef} noValidate onSubmit={handleSubmit}>
         <Card className="bg-dark-800 border-dark-700">
           <div className="space-y-6">
-            {error && (
-              <div className="rounded-lg border border-red-500/40 bg-red-900/20 px-4 py-3 text-sm text-red-300" role="alert">
-                {error}
-              </div>
-            )}
-
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               <div>
-                <label className={LABEL} htmlFor="supplier-name">Name *</label>
+                <label className={LABEL} htmlFor="name">Name *</label>
                 <input
-                  id="supplier-name"
                   required
                   maxLength={255}
                   value={formData.name}
                   onChange={(e) => handleChange('name', e.target.value)}
-                  className={INPUT}
+                  {...feedback.propsFor('name', INPUT)}
                   placeholder="e.g. Wilsonart"
                 />
+                <FieldError id="name" error={feedback.errors.name} />
               </div>
               <div>
                 <label className={LABEL} htmlFor="supplier-type">Type *</label>
@@ -115,17 +107,17 @@ const SupplierLinkEditor = ({ source, onBack, onSave }) => {
             </div>
 
             <div>
-              <label className={LABEL} htmlFor="supplier-url">Link *</label>
+              <label className={LABEL} htmlFor="url">Link *</label>
               <div className="flex gap-2">
                 <input
-                  id="supplier-url"
                   required
                   maxLength={500}
                   value={formData.url}
                   onChange={(e) => handleChange('url', e.target.value)}
-                  className={INPUT}
+                  {...feedback.propsFor('url', INPUT)}
                   placeholder="https://www.wilsonart.com/laminate"
                 />
+                <FieldError id="url" error={feedback.errors.url} />
                 {formData.url.trim() && (
                   <a
                     href={/^https?:\/\//i.test(formData.url.trim()) ? formData.url.trim() : `https://${formData.url.trim()}`}

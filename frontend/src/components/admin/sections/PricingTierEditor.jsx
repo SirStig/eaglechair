@@ -3,6 +3,7 @@ import Card from '../../ui/Card';
 import Button from '../../ui/Button';
 import apiClient from '../../../config/apiClient';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
+import { FieldError, useFormFeedback } from '../formFeedback.jsx';
 
 /**
  * Pricing Tier Editor Component
@@ -22,6 +23,7 @@ const PricingTierEditor = ({ tier, onBack, onSave }) => {
   });
   const [categories, setCategories] = useState([]);
   const [saving, setSaving] = useState(false);
+  const feedback = useFormFeedback();
   const [loadingCategories, setLoadingCategories] = useState(true);
 
   useEffect(() => {
@@ -40,6 +42,7 @@ const PricingTierEditor = ({ tier, onBack, onSave }) => {
   };
 
   const handleChange = (field, value) => {
+    feedback.clear(field);
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
@@ -51,32 +54,28 @@ const PricingTierEditor = ({ tier, onBack, onSave }) => {
         : [...current, categoryId];
       return { ...prev, specific_categories: newCategories };
     });
+    feedback.clear('specific_categories');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     
-    // Validation
-    if (!formData.pricing_tier_name.trim()) {
-      alert('Pricing tier name is required');
-      return;
-    }
-
+    const errors = {};
+    if (!String(formData.pricing_tier_name || '').trim()) errors.pricing_tier_name = 'Pricing tier name is required.';
     if (formData.percentage_adjustment < -50 || formData.percentage_adjustment > 100) {
-      alert('Percentage adjustment must be between -50% and +100%');
-      return;
+      errors.percentage_adjustment = 'Percentage adjustment must be between -50% and +100%.';
     }
-
     if (!formData.applies_to_all_products && formData.specific_categories.length === 0) {
-      alert('Please select at least one category when scope is set to specific categories');
-      return;
+      errors.specific_categories = 'Select at least one category.';
     }
-
-    if (formData.effective_from && formData.expires_at) {
-      if (new Date(formData.effective_from) > new Date(formData.expires_at)) {
-        alert('Effective from date must be before expires at date');
-        return;
-      }
+    if (formData.effective_from && formData.expires_at && new Date(formData.effective_from) > new Date(formData.expires_at)) {
+      errors.effective_from = 'Effective from must be before the expiry date.';
+      errors.expires_at = 'Expiry must be after the effective date.';
+    }
+    if (Object.keys(errors).length) {
+      feedback.reveal(errors);
+      feedback.toast.error('Please fix the highlighted fields.');
+      return;
     }
 
     setSaving(true);
@@ -103,7 +102,7 @@ const PricingTierEditor = ({ tier, onBack, onSave }) => {
       onSave();
     } catch (error) {
       console.error('Failed to save pricing tier:', error);
-      alert(error.response?.data?.detail || 'Failed to save pricing tier');
+      feedback.fail(error, ['pricing_tier_name', 'percentage_adjustment', 'effective_from', 'expires_at'], 'Failed to save pricing tier');
     } finally {
       setSaving(false);
     }
@@ -132,7 +131,7 @@ const PricingTierEditor = ({ tier, onBack, onSave }) => {
       />
 
       {/* Form */}
-      <form onSubmit={handleSubmit}>
+      <form ref={feedback.formRef} noValidate onSubmit={handleSubmit}>
         <Card className="bg-dark-800 border-dark-700">
           <div className="space-y-6">
             {/* Basic Information */}
@@ -149,10 +148,10 @@ const PricingTierEditor = ({ tier, onBack, onSave }) => {
                     type="text"
                     value={formData.pricing_tier_name}
                     onChange={(e) => handleChange('pricing_tier_name', e.target.value)}
-                    className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all"
+                    {...feedback.propsFor('pricing_tier_name', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all')}
                     placeholder="e.g., Gold Tier, Wholesale, Discount"
-                    required
                   />
+                  <FieldError id="pricing_tier_name" error={feedback.errors.pricing_tier_name} />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-dark-200 mb-2">
@@ -166,13 +165,13 @@ const PricingTierEditor = ({ tier, onBack, onSave }) => {
                       step="1"
                       value={formData.percentage_adjustment}
                       onChange={(e) => handleChange('percentage_adjustment', parseInt(e.target.value) || 0)}
-                      className="flex-1 px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all"
-                      required
+                      {...feedback.propsFor('percentage_adjustment', 'flex-1 px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all')}
                     />
                     <div className={`text-lg font-semibold min-w-[60px] ${getPercentageColor(formData.percentage_adjustment)}`}>
                       {formatPercentage(formData.percentage_adjustment)}
                     </div>
                   </div>
+                  <FieldError id="percentage_adjustment" error={feedback.errors.percentage_adjustment} />
                   <p className="text-xs text-dark-400 mt-1">
                     Range: -50% to +100%. Positive values increase price, negative values decrease.
                   </p>
@@ -214,7 +213,13 @@ const PricingTierEditor = ({ tier, onBack, onSave }) => {
                 </label>
 
                 {!formData.applies_to_all_products && (
-                  <div className="ml-7 mt-4 p-4 bg-dark-700 rounded-lg border border-dark-600">
+                  <FieldError id="specific_categories" error={feedback.errors.specific_categories} />
+                  <div
+                    id="specific_categories"
+                    tabIndex={-1}
+                    aria-invalid={feedback.errors.specific_categories ? true : undefined}
+                    className={`ml-7 mt-4 p-4 bg-dark-700 rounded-lg border ${feedback.errors.specific_categories ? 'border-red-500' : 'border-dark-600'}`}
+                  >
                     {loadingCategories ? (
                       <div className="text-sm text-dark-300">Loading categories...</div>
                     ) : categories.length === 0 ? (
@@ -261,8 +266,9 @@ const PricingTierEditor = ({ tier, onBack, onSave }) => {
                     type="date"
                     value={formData.effective_from}
                     onChange={(e) => handleChange('effective_from', e.target.value)}
-                    className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all"
+                    {...feedback.propsFor('effective_from', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all')}
                   />
+                  <FieldError id="effective_from" error={feedback.errors.effective_from} />
                   <p className="text-xs text-dark-400 mt-1">
                     Leave empty for no start date restriction
                   </p>
@@ -275,8 +281,9 @@ const PricingTierEditor = ({ tier, onBack, onSave }) => {
                     type="date"
                     value={formData.expires_at}
                     onChange={(e) => handleChange('expires_at', e.target.value)}
-                    className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all"
+                    {...feedback.propsFor('expires_at', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all')}
                   />
+                  <FieldError id="expires_at" error={feedback.errors.expires_at} />
                   <p className="text-xs text-dark-400 mt-1">
                     Leave empty for no expiration
                   </p>

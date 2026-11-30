@@ -11,6 +11,8 @@ import ImagePickerField from '../media/ImagePickerField';
 import DocumentPickerField from '../media/DocumentPickerField';
 import CategoryAssignmentFields from './CategoryAssignmentFields';
 import { withPrimary } from './categoryAssignment';
+import { FieldError, useFormFeedback } from '../formFeedback.jsx';
+import { requiredErrors } from '../formFeedback';
 
 /**
  * Product Family Editor Component
@@ -35,6 +37,7 @@ const FamilyEditor = ({ family, onBack, onSave }) => {
   });
   const [saving, setSaving] = useState(false);
   const [members, setMembers] = useState(null);
+  const feedback = useFormFeedback();
 
   useEffect(() => {
     if (!family?.id) return;
@@ -50,6 +53,8 @@ const FamilyEditor = ({ family, onBack, onSave }) => {
   }, [family?.id]);
 
   const handleChange = (field, value) => {
+    feedback.clear(field);
+    if (field === 'name') feedback.clear('slug');
     setFormData(prev => {
       const next = { ...prev, [field]: value };
       if (field === 'name') next.slug = slugify(value);
@@ -71,6 +76,11 @@ const FamilyEditor = ({ family, onBack, onSave }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const errors = requiredErrors(formData, { name: 'Family name', slug: 'Slug' });
+    if (Object.keys(errors).length) {
+      feedback.reveal(errors);
+      return;
+    }
     setSaving(true);
     
     try {
@@ -88,7 +98,7 @@ const FamilyEditor = ({ family, onBack, onSave }) => {
       onSave();
     } catch (error) {
       console.error('Failed to save family:', error);
-      alert(error.response?.data?.detail || 'Failed to save family');
+      feedback.fail(error, ['name', 'slug', 'category_id'], 'Failed to save family');
     } finally {
       setSaving(false);
     }
@@ -187,7 +197,7 @@ const FamilyEditor = ({ family, onBack, onSave }) => {
 
       <div className={family?.id ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]' : undefined}>
       {/* Form */}
-      <form onSubmit={handleSubmit}>
+      <form ref={feedback.formRef} noValidate onSubmit={handleSubmit}>
         <Card className="bg-dark-800 border-dark-700">
           <div className="space-y-6">
             {/* Basic Information */}
@@ -197,30 +207,30 @@ const FamilyEditor = ({ family, onBack, onSave }) => {
               </h3>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-dark-200 mb-2">
+                  <label htmlFor="name" className="block text-sm font-medium text-dark-200 mb-2">
                     Family Name *
                   </label>
                   <input
                     type="text"
                     value={formData.name}
                     onChange={(e) => handleChange('name', e.target.value)}
-                    className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all"
+                    {...feedback.propsFor('name', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all')}
                     placeholder="e.g., Executive Series"
-                    required
                   />
+                  <FieldError id="name" error={feedback.errors.name} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-dark-200 mb-2">
+                  <label htmlFor="slug" className="block text-sm font-medium text-dark-200 mb-2">
                     Slug *
                   </label>
                   <input
                     type="text"
                     value={formData.slug}
                     onChange={(e) => handleChange('slug', e.target.value)}
-                    className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all"
+                    {...feedback.propsFor('slug', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all')}
                     placeholder="executive-series"
-                    required
                   />
+                  <FieldError id="slug" error={feedback.errors.slug} />
                 </div>
               </div>
             </div>

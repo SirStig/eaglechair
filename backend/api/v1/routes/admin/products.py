@@ -38,6 +38,55 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Admin - Products"])
 
+_VARIATION_OVERRIDE_FIELDS = (
+    "width",
+    "depth",
+    "height",
+    "seat_width",
+    "seat_depth",
+    "seat_height",
+    "arm_height",
+    "back_height",
+    "additional_dimensions",
+    "weight",
+    "shipping_weight",
+    "upholstery_amount",
+    "upholstery_enabled",
+    "colors_enabled",
+    "laminates_enabled",
+)
+
+
+def _serialize_admin_variation(v) -> dict:
+    """Variation payload shared by the admin list and single-product endpoints."""
+    images = v.images
+    if isinstance(images, str):
+        images = json.loads(images)
+    elif not isinstance(images, list):
+        images = []
+    payload = {
+        "id": v.id,
+        "sku": v.sku,
+        "name": getattr(v, "name", None),
+        "family_ids": [f.id for f in v.families] if getattr(v, "families", None) else [],
+        "finish_id": v.finish_id,
+        "upholstery_id": v.upholstery_id,
+        "color_id": v.color_id,
+        "price_adjustment": v.price_adjustment,
+        "stock_status": v.stock_status,
+        "is_available": v.is_available,
+        "lead_time_days": v.lead_time_days,
+        "display_order": v.display_order,
+        "images": images,
+        "primary_image_url": v.primary_image_url,
+        "finish": orm_to_dict(v.finish) if v.finish else None,
+        "upholstery": orm_to_dict(v.upholstery) if v.upholstery else None,
+        "color": orm_to_dict(v.color) if v.color else None,
+    }
+    for attr in _VARIATION_OVERRIDE_FIELDS:
+        payload[attr] = getattr(v, attr, None)
+    return payload
+
 
 async def _add_category_assignments(
     db: AsyncSession, product_dicts: list, product_ids: list
@@ -139,43 +188,7 @@ async def get_all_products(
         products_data[i]["family"] = orm_to_dict(product.family) if getattr(product, "family", None) else None
         if hasattr(product, "variations") and product.variations:
             products_data[i]["variations"] = [
-                {
-                    "id": v.id,
-                    "sku": v.sku,
-                    "name": getattr(v, "name", None),
-                    "family_ids": [f.id for f in v.families] if hasattr(v, "families") and v.families else [],
-                    "finish_id": v.finish_id,
-                    "upholstery_id": v.upholstery_id,
-                    "color_id": v.color_id,
-                    "price_adjustment": v.price_adjustment,
-                    "stock_status": v.stock_status,
-                    "is_available": v.is_available,
-                    "lead_time_days": v.lead_time_days,
-                    "display_order": v.display_order,
-                    "images": v.images
-                    if isinstance(v.images, list)
-                    else (json.loads(v.images) if isinstance(v.images, str) else []),
-                    "primary_image_url": v.primary_image_url,
-                    "width": getattr(v, "width", None),
-                    "depth": getattr(v, "depth", None),
-                    "height": getattr(v, "height", None),
-                    "seat_width": getattr(v, "seat_width", None),
-                    "seat_depth": getattr(v, "seat_depth", None),
-                    "seat_height": getattr(v, "seat_height", None),
-                    "arm_height": getattr(v, "arm_height", None),
-                    "back_height": getattr(v, "back_height", None),
-                    "additional_dimensions": getattr(v, "additional_dimensions", None),
-                    "weight": getattr(v, "weight", None),
-                    "shipping_weight": getattr(v, "shipping_weight", None),
-                    "upholstery_amount": getattr(v, "upholstery_amount", None),
-                    "upholstery_enabled": getattr(v, "upholstery_enabled", None),
-                    "colors_enabled": getattr(v, "colors_enabled", None),
-                    "laminates_enabled": getattr(v, "laminates_enabled", None),
-                    "finish": orm_to_dict(v.finish) if v.finish else None,
-                    "upholstery": orm_to_dict(v.upholstery) if v.upholstery else None,
-                    "color": orm_to_dict(v.color) if v.color else None,
-                }
-                for v in product.variations
+                _serialize_admin_variation(v) for v in product.variations
             ]
         else:
             products_data[i]["variations"] = []
@@ -282,28 +295,7 @@ async def get_product(
         # Manually serialize variations
         if hasattr(product, "variations") and product.variations:
             product_dict["variations"] = [
-                {
-                    "id": v.id,
-                    "sku": v.sku,
-                    "name": getattr(v, "name", None),
-                    "finish_id": v.finish_id,
-                    "upholstery_id": v.upholstery_id,
-                    "color_id": v.color_id,
-                    "price_adjustment": v.price_adjustment,
-                    "stock_status": v.stock_status,
-                    "is_available": v.is_available,
-                    "lead_time_days": v.lead_time_days,
-                    "display_order": v.display_order,
-                    "images": v.images
-                    if isinstance(v.images, list)
-                    else (json.loads(v.images) if isinstance(v.images, str) else []),
-                    "primary_image_url": v.primary_image_url,
-                    "family_ids": [f.id for f in (getattr(v, "families", None) or [])],
-                    "finish": orm_to_dict(v.finish) if v.finish else None,
-                    "upholstery": orm_to_dict(v.upholstery) if v.upholstery else None,
-                    "color": orm_to_dict(v.color) if v.color else None,
-                }
-                for v in product.variations
+                _serialize_admin_variation(v) for v in product.variations
             ]
         else:
             product_dict["variations"] = []

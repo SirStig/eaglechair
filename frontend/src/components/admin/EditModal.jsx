@@ -8,6 +8,7 @@ import EditModeContext from '../../contexts/EditModeContext';
 import DiscardChangesDialog from './DiscardChangesDialog';
 import { isSafeUrl, URL_POLICY_MESSAGE } from '../../utils/safeUrl';
 import { LEGAL_DOCUMENT_TYPES } from './legalDocumentTypes';
+import { apiErrorText, fieldErrorsFromApi, focusFirstInvalid } from './formFeedback';
 
 const CONTEXT = 'EditModal';
 
@@ -386,7 +387,11 @@ const EditModal = ({ isOpen, onClose, onSave, elementData, elementType, elementI
       logger.info(CONTEXT, `Content saved for ${elementType}`);
     } catch (err) {
       logger.error(CONTEXT, `Error saving content for ${elementType}:`, err);
-      setError(err.message || 'Failed to save changes');
+      const text = apiErrorText(err, 'Failed to save changes');
+      const mapped = fieldErrorsFromApi(err, fieldKeys);
+      setFieldErrors((prev) => ({ ...mapped }));
+      setError(text);
+      requestAnimationFrame(() => focusFirstInvalid(dialogRef.current));
     } finally {
       setLoading(false);
     }

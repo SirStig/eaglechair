@@ -6,6 +6,8 @@ import { slugify } from '../../../utils/slugify';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
 import ImagePickerField from '../media/ImagePickerField';
 import { SPEC_PROFILES } from '../../../utils/specSymbols';
+import { FieldError, useFormFeedback } from '../formFeedback.jsx';
+import { requiredErrors } from '../formFeedback';
 
 /**
  * Category Editor Component
@@ -41,8 +43,11 @@ const CategoryEditor = ({ category, categories, parentCategory, isSubcategory, o
     };
   });
   const [saving, setSaving] = useState(false);
+  const feedback = useFormFeedback();
 
   const handleChange = (field, value) => {
+    feedback.clear(field);
+    if (field === 'name') feedback.clear('slug');
     setFormData(prev => {
       const next = { ...prev, [field]: value };
       if (field === 'name') next.slug = slugify(value);
@@ -64,15 +69,20 @@ const CategoryEditor = ({ category, categories, parentCategory, isSubcategory, o
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const labels = {
+      name: subcategoryMode ? 'Subcategory name' : 'Category name',
+      slug: 'Slug',
+    };
+    if (subcategoryMode) labels.category_id = 'Parent category';
+    const errors = requiredErrors(formData, labels);
+    if (Object.keys(errors).length) {
+      feedback.reveal(errors);
+      return;
+    }
     setSaving(true);
     try {
       if (subcategoryMode) {
         const categoryId = formData.category_id ?? parentCategory?.id;
-        if (!categoryId) {
-          alert('Parent category is required');
-          setSaving(false);
-          return;
-        }
         const payload = {
           name: formData.name,
           slug: formData.slug,
@@ -99,7 +109,7 @@ const CategoryEditor = ({ category, categories, parentCategory, isSubcategory, o
       }
     } catch (error) {
       console.error('Failed to save:', error);
-      alert(error.response?.data?.detail || 'Failed to save');
+      feedback.fail(error, ['name', 'slug', 'category_id', 'parent_id'], 'Failed to save');
     } finally {
       setSaving(false);
     }
@@ -121,7 +131,7 @@ const CategoryEditor = ({ category, categories, parentCategory, isSubcategory, o
       />
 
       {/* Form */}
-      <form onSubmit={handleSubmit}>
+      <form ref={feedback.formRef} noValidate onSubmit={handleSubmit}>
         <Card className="bg-dark-800 border-dark-700">
           <div className="space-y-6">
             {/* Basic Information */}
@@ -138,10 +148,10 @@ const CategoryEditor = ({ category, categories, parentCategory, isSubcategory, o
                     type="text"
                     value={formData.name ?? ''}
                     onChange={(e) => handleChange('name', e.target.value)}
-                    className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all"
+                    {...feedback.propsFor('name', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all')}
                     placeholder={subcategoryMode ? 'e.g., Office Chairs' : 'e.g., Chairs'}
-                    required
                   />
+                  <FieldError id="name" error={feedback.errors.name} />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-dark-200 mb-2">
@@ -151,10 +161,10 @@ const CategoryEditor = ({ category, categories, parentCategory, isSubcategory, o
                     type="text"
                     value={formData.slug ?? ''}
                     onChange={(e) => handleChange('slug', e.target.value)}
-                    className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all"
+                    {...feedback.propsFor('slug', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 font-mono focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all')}
                     placeholder="chairs"
-                    required
                   />
+                  <FieldError id="slug" error={feedback.errors.slug} />
                 </div>
               </div>
             </div>
@@ -229,18 +239,20 @@ const CategoryEditor = ({ category, categories, parentCategory, isSubcategory, o
               <div className="grid grid-cols-2 gap-4">
                 {subcategoryMode ? (
                   <div>
-                    <label className="block text-sm font-medium text-dark-200 mb-2">
-                      Parent Category
+                    <label htmlFor="category_id" className="block text-sm font-medium text-dark-200 mb-2">
+                      Parent Category *
                     </label>
                     <select
                       value={formData.category_id ?? ''}
                       onChange={(e) => handleChange('category_id', e.target.value ? parseInt(e.target.value) : null)}
-                      className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all"
+                      {...feedback.propsFor('category_id', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all')}
                     >
+                      <option value="">Select parent</option>
                       {categoriesList.filter((cat) => !cat.parent_id).map((cat) => (
                         <option key={cat.id} value={cat.id}>{String(cat.name ?? '')}</option>
                       ))}
                     </select>
+                    <FieldError id="category_id" error={feedback.errors.category_id} />
                   </div>
                 ) : (
                   <div>

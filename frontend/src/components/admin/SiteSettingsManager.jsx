@@ -5,6 +5,7 @@ import Input from '../ui/Input';
 import { getSiteSettingsAdmin, updateSiteSettings } from '../../services/cmsAdminService';
 import { isPublishFailed } from '../../utils/cmsContentStore';
 import { isSafeUrl, URL_POLICY_MESSAGE } from '../../utils/safeUrl';
+import { apiErrorText, fieldErrorsFromApi, focusFirstInvalid } from './formFeedback';
 import { useToast } from '../../contexts/ToastContext';
 import logger from '../../utils/logger';
 import ImagePickerField from './media/ImagePickerField';
@@ -51,6 +52,7 @@ const SiteSettingsManager = () => {
   const [savedData, setSavedData] = useState({});
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
+  const formRef = useRef(null);
   const toast = useToast();
 
   const fetchSettings = useCallback(async () => {
@@ -116,6 +118,7 @@ const SiteSettingsManager = () => {
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
       toast.error('Please fix the highlighted links before saving.');
+      requestAnimationFrame(() => focusFirstInvalid(formRef.current));
       return;
     }
 
@@ -128,7 +131,14 @@ const SiteSettingsManager = () => {
       if (!isPublishFailed(response)) toast.success('Site settings saved and published');
     } catch (error) {
       logger.error(CONTEXT, 'Failed to update site settings', error);
-      toast.error(`Couldn't save settings: ${error.message}`);
+      const text = apiErrorText(error, "Couldn't save settings");
+      setFieldErrors(fieldErrorsFromApi(error, [
+        'company_name', 'primary_phone', 'primary_email', 'sales_phone', 'sales_email',
+        'support_phone', 'support_email', 'address_line1', 'city', 'state', 'zip_code',
+        ...URL_FIELDS, 'meta_title', 'meta_description',
+      ]));
+      toast.error(text);
+      requestAnimationFrame(() => focusFirstInvalid(formRef.current));
     } finally {
       setSaving(false);
     }
@@ -164,7 +174,7 @@ const SiteSettingsManager = () => {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 pb-24">
+    <form ref={formRef} onSubmit={handleSubmit} className="space-y-6 pb-24">
       <Section icon={<Building2 />} title="Branding" description="Name, tagline and logos used across the site.">
         <Input label="Company name" {...field('company_name')} />
         <div>

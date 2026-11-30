@@ -5,10 +5,12 @@ Handles admin operations for products, companies, quotes, and content management
 """
 
 import logging
+import re
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy import and_, asc, delete, desc, func, insert, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -272,6 +274,10 @@ class AdminService:
         # the multi-select when it wasn't sent explicitly.
         if not product_data.get("category_id") and category_ids:
             product_data["category_id"] = category_ids[0]
+        if not product_data.get("category_id"):
+            raise ValidationError(
+                "A primary category is required. Choose a category before saving."
+            )
         if not product_data.get("subcategory_id") and subcategory_ids:
             product_data["subcategory_id"] = subcategory_ids[0]
 
@@ -317,7 +323,7 @@ class AdminService:
                 db=db, product_id=product.id, variations_data=variations_data
             )
 
-        await db.commit()
+        await AdminService._commit_or_validation_error(db)
         await db.refresh(product)
 
         logger.info(f"Created product {product.id}: {product.name}")
@@ -421,7 +427,7 @@ class AdminService:
             subcategory_ids=subcategory_ids,
         )
 
-        await db.commit()
+        await AdminService._commit_or_validation_error(db)
         await db.refresh(product)
 
         logger.info(f"Updated product {product_id}")
@@ -512,6 +518,78 @@ class AdminService:
                 )
 
     @staticmethod
+    def _require_variation_skus(
+        variations_data: Optional[List[Dict[str, Any]]],
+    ) -> List[Dict[str, Any]]:
+        """Reject a save that would drop or delete variations over a blank SKU."""
+        if not variations_data:
+            return []
+        cleaned: List[Dict[str, Any]] = []
+        seen = set()
+        for var_data in variations_data:
+            sku = str(var_data.get("sku") or "").strip()
+            if not sku:
+                raise ValidationError(
+                    "Each variation needs a SKU. SKUs are required and must be unique."
+                )
+            if sku in seen:
+                raise ValidationError(
+                    f"SKU '{sku}' is listed more than once. Each variation SKU must be unique."
+                )
+            seen.add(sku)
+            cleaned.append({**var_data, "sku": sku})
+        return cleaned
+
+    @staticmethod
+    async def _reject_duplicate_variation_skus(
+        db: AsyncSession, product_id: int, skus: List[str]
+    ) -> None:
+        if not skus:
+            return
+        result = await db.execute(
+            select(ProductVariation.sku).where(
+                ProductVariation.sku.in_(skus),
+                ProductVariation.product_id != product_id,
+            )
+        )
+        taken = result.scalars().first()
+        if taken:
+            raise ValidationError(
+                f"SKU '{taken}' is already used by another product. Each variation SKU must be unique."
+            )
+
+    @staticmethod
+    def _integrity_message(exc: IntegrityError) -> str:
+        raw = str(getattr(exc, "orig", None) or exc)
+        lowered = raw.lower()
+        duplicate = "duplicate" in lowered or "unique" in lowered
+        sku_match = re.search(r"Duplicate entry '([^']+)'", raw)
+        sku = sku_match.group(1) if sku_match else None
+        if duplicate and "sku" in lowered:
+            if sku:
+                return (
+                    f"SKU '{sku}' is already used. Each variation SKU must be unique."
+                )
+            return "That variation SKU is already used. Each variation SKU must be unique."
+        if duplicate and "slug" in lowered:
+            if sku:
+                return (
+                    f"A product with the slug '{sku}' already exists. Choose a different slug."
+                )
+            return "A product with this URL slug already exists. Choose a different slug."
+        if duplicate:
+            return "This record already exists. Please use different values."
+        return "A database constraint was violated. Please check your data and try again."
+
+    @staticmethod
+    async def _commit_or_validation_error(db: AsyncSession) -> None:
+        try:
+            await db.commit()
+        except IntegrityError as exc:
+            await db.rollback()
+            raise ValidationError(AdminService._integrity_message(exc)) from exc
+
+    @staticmethod
     async def _update_product_variations(
         db: AsyncSession, product_id: int, variations_data: List[Dict[str, Any]]
     ) -> None:
@@ -526,8 +604,10 @@ class AdminService:
         from backend.models.chair import ProductVariation
         from sqlalchemy import select
 
-        if variations_data is None:
-            variations_data = []
+        variations_data = AdminService._require_variation_skus(variations_data)
+        await AdminService._reject_duplicate_variation_skus(
+            db, product_id, [v["sku"] for v in variations_data]
+        )
 
         stmt = select(ProductVariation).where(ProductVariation.product_id == product_id)
         result = await db.execute(stmt)
@@ -543,12 +623,6 @@ class AdminService:
         for var_data in variations_data:
             var_id = var_data.get("id")
             sku = var_data.get("sku")
-
-            if not sku:
-                logger.warning(
-                    f"Skipping variation without SKU for product {product_id}"
-                )
-                continue
 
             # Check if we should update an existing variation
             variation_to_update = None
@@ -709,11 +783,10 @@ class AdminService:
             return
 
         for var_data in variations_data:
-            if not var_data.get("sku"):
-                logger.warning(
-                    f"Skipping variation without SKU for product {product_id}"
+            if not str(var_data.get("sku") or "").strip():
+                raise ValidationError(
+                    "Each variation needs a SKU. SKUs are required and must be unique."
                 )
-                continue
 
             new_variation = ProductVariation(
                 product_id=product_id,

@@ -4,6 +4,8 @@ import Button from '../../ui/Button';
 import apiClient from '../../../config/apiClient';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
 import ImagePickerField from '../media/ImagePickerField';
+import { FieldError, useFormFeedback } from '../formFeedback.jsx';
+import { requiredErrors } from '../formFeedback';
 
 /**
  * Upholstery Editor Component
@@ -35,6 +37,7 @@ const UpholsteryEditor = ({ upholstery, onBack, onSave }) => {
     is_active: upholstery?.is_active !== false
   });
   const [saving, setSaving] = useState(false);
+  const feedback = useFormFeedback();
 
   useEffect(() => {
     fetchColors();
@@ -50,11 +53,17 @@ const UpholsteryEditor = ({ upholstery, onBack, onSave }) => {
   };
 
   const handleChange = (field, value) => {
+    feedback.clear(field);
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const errors = requiredErrors(formData, { name: 'Material name', material_type: 'Material type' });
+    if (Object.keys(errors).length) {
+      feedback.reveal(errors);
+      return;
+    }
     setSaving(true);
     
     try {
@@ -66,7 +75,7 @@ const UpholsteryEditor = ({ upholstery, onBack, onSave }) => {
       onSave();
     } catch (error) {
       console.error('Failed to save upholstery:', error);
-      alert(error.response?.data?.detail || 'Failed to save upholstery');
+      feedback.fail(error, ['name', 'material_code', 'material_type', 'grade'], 'Failed to save upholstery');
     } finally {
       setSaving(false);
     }
@@ -84,7 +93,7 @@ const UpholsteryEditor = ({ upholstery, onBack, onSave }) => {
       />
 
       {/* Form */}
-      <form onSubmit={handleSubmit}>
+      <form ref={feedback.formRef} noValidate onSubmit={handleSubmit}>
         <Card className="bg-dark-800 border-dark-700">
           <div className="space-y-6">
             {/* Basic Information */}
@@ -94,17 +103,17 @@ const UpholsteryEditor = ({ upholstery, onBack, onSave }) => {
               </h3>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-dark-200 mb-2">
+                  <label htmlFor="name" className="block text-sm font-medium text-dark-200 mb-2">
                     Material Name *
                   </label>
                   <input
                     type="text"
                     value={formData.name}
                     onChange={(e) => handleChange('name', e.target.value)}
-                    className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all"
+                    {...feedback.propsFor('name', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all')}
                     placeholder="e.g., Premium Leather Black"
-                    required
                   />
+                  <FieldError id="name" error={feedback.errors.name} />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-dark-200 mb-2">
@@ -140,13 +149,13 @@ const UpholsteryEditor = ({ upholstery, onBack, onSave }) => {
               </h3>
               <div className="grid grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-dark-200 mb-2">
-                    Material Type
+                  <label htmlFor="material_type" className="block text-sm font-medium text-dark-200 mb-2">
+                    Material Type *
                   </label>
                   <select
                     value={formData.material_type}
                     onChange={(e) => handleChange('material_type', e.target.value)}
-                    className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all"
+                    {...feedback.propsFor('material_type', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all')}
                   >
                     <option value="">Select type</option>
                     <option value="Vinyl">Vinyl</option>
@@ -155,6 +164,7 @@ const UpholsteryEditor = ({ upholstery, onBack, onSave }) => {
                     <option value="Faux Leather">Faux Leather</option>
                     <option value="Mesh">Mesh</option>
                   </select>
+                  <FieldError id="material_type" error={feedback.errors.material_type} />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-dark-200 mb-2">

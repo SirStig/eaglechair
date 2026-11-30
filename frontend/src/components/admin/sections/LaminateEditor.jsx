@@ -4,6 +4,8 @@ import Button from '../../ui/Button';
 import apiClient from '../../../config/apiClient';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
 import ImagePickerField from '../media/ImagePickerField';
+import { FieldError, useFormFeedback } from '../formFeedback.jsx';
+import { requiredErrors } from '../formFeedback';
 
 /**
  * Laminate Editor Component
@@ -36,13 +38,20 @@ const LaminateEditor = ({ laminate, onBack, onSave }) => {
     is_popular: laminate?.is_popular || false
   });
   const [saving, setSaving] = useState(false);
+  const feedback = useFormFeedback();
 
   const handleChange = (field, value) => {
+    feedback.clear(field);
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const errors = requiredErrors(formData, { brand: 'Brand', pattern_name: 'Pattern name' });
+    if (Object.keys(errors).length) {
+      feedback.reveal(errors);
+      return;
+    }
     setSaving(true);
     
     try {
@@ -60,7 +69,7 @@ const LaminateEditor = ({ laminate, onBack, onSave }) => {
       onSave();
     } catch (error) {
       console.error('Failed to save laminate:', error);
-      alert(error.response?.data?.detail || 'Failed to save laminate');
+      feedback.fail(error, ['brand', 'pattern_name', 'pattern_code'], 'Failed to save laminate');
     } finally {
       setSaving(false);
     }
@@ -78,7 +87,7 @@ const LaminateEditor = ({ laminate, onBack, onSave }) => {
       />
 
       {/* Form */}
-      <form onSubmit={handleSubmit}>
+      <form ref={feedback.formRef} noValidate onSubmit={handleSubmit}>
         <Card className="bg-dark-800 border-dark-700">
           <div className="space-y-6">
             {/* Basic Information */}
@@ -88,30 +97,30 @@ const LaminateEditor = ({ laminate, onBack, onSave }) => {
               </h3>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-dark-200 mb-2">
+                  <label htmlFor="brand" className="block text-sm font-medium text-dark-200 mb-2">
                     Brand *
                   </label>
                   <input
                     type="text"
                     value={formData.brand}
                     onChange={(e) => handleChange('brand', e.target.value)}
-                    className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all"
+                    {...feedback.propsFor('brand', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all')}
                     placeholder="e.g., Wilsonart, Formica"
-                    required
                   />
+                  <FieldError id="brand" error={feedback.errors.brand} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-dark-200 mb-2">
+                  <label htmlFor="pattern_name" className="block text-sm font-medium text-dark-200 mb-2">
                     Pattern Name *
                   </label>
                   <input
                     type="text"
                     value={formData.pattern_name}
                     onChange={(e) => handleChange('pattern_name', e.target.value)}
-                    className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all"
+                    {...feedback.propsFor('pattern_name', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all')}
                     placeholder="e.g., Charcoal Slate"
-                    required
                   />
+                  <FieldError id="pattern_name" error={feedback.errors.pattern_name} />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-dark-200 mb-2">

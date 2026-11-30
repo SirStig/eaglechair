@@ -6,6 +6,8 @@ import ImagePickerField from '../media/ImagePickerField';
 import DocumentPickerField from '../media/DocumentPickerField';
 import { CATALOG_TYPE_OPTIONS } from '../../../utils/catalogTypes';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
+import { FieldError, useFormFeedback } from '../formFeedback.jsx';
+import { requiredErrors } from '../formFeedback';
 
 /**
  * Catalog Editor Component
@@ -25,30 +27,21 @@ const CatalogEditor = ({ catalog, onBack, onSave }) => {
     thumbnail_url: catalog?.thumbnail_url || ''
   });
   const [saving, setSaving] = useState(false);
+  const feedback = useFormFeedback();
 
   const handleChange = (field, value) => {
+    feedback.clear(field);
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    // Validate required fields
-    if (!formData.title || !formData.title.trim()) {
-      alert('Title is required');
+    const errors = requiredErrors(formData, { title: 'Title', catalog_type: 'Catalog type', file_url: 'Catalog PDF' });
+    if (Object.keys(errors).length) {
+      feedback.reveal(errors);
+      feedback.toast.error('Please fix the highlighted fields.');
       return;
     }
-    
-    if (!formData.catalog_type) {
-      alert('Catalog type is required');
-      return;
-    }
-    
-    if (!formData.file_url) {
-      alert('Please choose or upload a PDF file');
-      return;
-    }
-    
     setSaving(true);
     
     try {
@@ -89,14 +82,7 @@ const CatalogEditor = ({ catalog, onBack, onSave }) => {
       onSave();
     } catch (error) {
       console.error('Failed to save catalog:', error);
-      const errorMessage = error.response?.data?.message || error.response?.data?.detail || 'Failed to save catalog';
-      const errors = error.response?.data?.errors;
-      if (errors && Array.isArray(errors)) {
-        const errorDetails = errors.map(e => `${e.field}: ${e.message}`).join('\n');
-        alert(`${errorMessage}\n\n${errorDetails}`);
-      } else {
-        alert(errorMessage);
-      }
+      feedback.fail(error, ['title', 'catalog_type', 'file_url', 'year'], 'Failed to save catalog');
     } finally {
       setSaving(false);
     }
@@ -114,7 +100,7 @@ const CatalogEditor = ({ catalog, onBack, onSave }) => {
       />
 
       {/* Form */}
-      <form onSubmit={handleSubmit}>
+      <form ref={feedback.formRef} noValidate onSubmit={handleSubmit}>
         <Card className="bg-dark-800 border-dark-700">
           <div className="space-y-6">
             {/* Basic Information */}
@@ -124,32 +110,32 @@ const CatalogEditor = ({ catalog, onBack, onSave }) => {
               </h3>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-dark-200 mb-2">
+                  <label htmlFor="title" className="block text-sm font-medium text-dark-200 mb-2">
                     Title *
                   </label>
                   <input
                     type="text"
                     value={formData.title}
                     onChange={(e) => handleChange('title', e.target.value)}
-                    className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all"
+                    {...feedback.propsFor('title', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all')}
                     placeholder="e.g., 2024 Product Catalog"
-                    required
                   />
+                  <FieldError id="title" error={feedback.errors.title} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-dark-200 mb-2">
+                  <label htmlFor="catalog_type" className="block text-sm font-medium text-dark-200 mb-2">
                     Catalog Type *
                   </label>
                   <select
                     value={formData.catalog_type}
                     onChange={(e) => handleChange('catalog_type', e.target.value)}
-                    className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all"
-                    required
+                    {...feedback.propsFor('catalog_type', 'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all')}
                   >
                     {CATALOG_TYPE_OPTIONS.map(({ value, label }) => (
                       <option key={value} value={value}>{label}</option>
                     ))}
                   </select>
+                  <FieldError id="catalog_type" error={feedback.errors.catalog_type} />
                 </div>
               </div>
               <div className="mt-4">
@@ -198,6 +184,13 @@ const CatalogEditor = ({ catalog, onBack, onSave }) => {
               <h3 className="text-lg font-semibold text-dark-50 mb-4 pb-2 border-b border-dark-600">
                 PDF File
               </h3>
+              <div
+                id="file_url"
+                tabIndex={-1}
+                aria-invalid={feedback.errors.file_url ? true : undefined}
+                aria-describedby={feedback.errors.file_url ? 'file_url-error' : undefined}
+                className={feedback.errors.file_url ? 'rounded-xl ring-2 ring-red-500' : undefined}
+              >
               <DocumentPickerField
                 value={formData.file_url}
                 onChange={(url) => handleChange('file_url', url)}
@@ -207,6 +200,8 @@ const CatalogEditor = ({ catalog, onBack, onSave }) => {
                 previewTitle={formData.title || 'Catalog'}
                 disabled={saving}
               />
+              <FieldError id="file_url" error={feedback.errors.file_url} />
+              </div>
             </div>
 
             {/* Thumbnail Upload */}
@@ -281,7 +276,7 @@ const CatalogEditor = ({ catalog, onBack, onSave }) => {
           </Button>
           <Button
             type="submit"
-            disabled={saving || !formData.title || !formData.file_url}
+            disabled={saving}
             className="bg-primary-600 hover:bg-primary-500 px-6 py-3"
           >
             {saving ? 'Saving...' : catalog ? 'Update Catalog' : 'Create Catalog'}

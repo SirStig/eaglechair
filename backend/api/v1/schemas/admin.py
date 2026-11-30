@@ -148,7 +148,9 @@ class ProductCreate(BaseModel):
     full_description: Optional[str] = Field(None, description="Full description")
 
     # Category & Family
-    category_id: int = Field(..., description="Primary category ID (required)")
+    # Optional so a category chosen only in category_ids can become the primary.
+    # create_product rejects the request when neither is set.
+    category_id: Optional[int] = Field(None, description="Primary category ID")
     category_ids: Optional[List[int]] = Field(
         None,
         description="All categories this product belongs to. The primary category is always included.",
@@ -265,6 +267,11 @@ class ProductCreate(BaseModel):
     meta_title: Optional[str] = Field(None, max_length=255, description="Meta title")
     meta_description: Optional[str] = Field(None, description="Meta description")
     keywords: Optional[List[Any]] = Field(None, description="Keywords (JSON array)")
+
+    # Variations (same shape as ProductUpdate; persisted by AdminService.create_product)
+    variations: Optional[List[Dict[str, Any]]] = Field(
+        None, description="Product variations (list of variation objects)"
+    )
 
     # Product Status
     is_active: bool = Field(True, description="Is active")

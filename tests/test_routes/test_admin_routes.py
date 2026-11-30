@@ -6,15 +6,18 @@ Integration tests for admin routes
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from backend.models.company import AdminUser, AdminRole
-from backend.models.chair import Chair, Category
+from backend.models.chair import Chair, Category, ProductVariation
 from backend.models.quote import Quote, QuoteStatus
 from tests.factories import (
     create_company,
     create_category,
     create_chair,
+    create_product_family,
     create_quote,
 )
 
@@ -224,6 +227,70 @@ class TestAdminRoutes:
         assert data["model_number"] == product_data["model_number"]
         assert data["base_price"] == product_data["base_price"]
         assert "id" in data
+
+    @pytest.mark.asyncio
+    async def test_create_product_persists_variations(
+        self, async_client: AsyncClient, admin_headers, db_session: AsyncSession
+    ):
+        """Variations sent on create must survive the schema and be stored."""
+        category = await create_category(db_session, name="Variation Category", slug="variation-category")
+        family = await create_product_family(db_session, category_id=category.id)
+
+        product_data = {
+            "name": "Chair With Variations",
+            "slug": "chair-with-variations",
+            "model_number": "VAR-001",
+            "category_id": category.id,
+            "base_price": 10000,
+            "variations": [
+                {
+                    "sku": "VAR-001-A",
+                    "name": "Wide walnut",
+                    "price_adjustment": 500,
+                    "stock_status": "Made to Order",
+                    "is_available": True,
+                    "lead_time_days": 21,
+                    "display_order": 0,
+                    "images": [{"url": "/images/var-a.jpg", "type": "side", "order": 1}],
+                    "primary_image_url": "/images/var-a.jpg",
+                    "width": 22.5,
+                    "upholstery_amount": 1.25,
+                    "upholstery_enabled": False,
+                    "family_ids": [family.id],
+                }
+            ],
+        }
+
+        response = await async_client.post(
+            "/api/v1/admin/products", json=product_data, headers=admin_headers
+        )
+        assert response.status_code == 201
+        product_id = response.json()["id"]
+
+        detail = await async_client.get(
+            f"/api/v1/admin/products/{product_id}", headers=admin_headers
+        )
+        assert detail.status_code == 200
+        saved = detail.json()["variations"]
+        assert len(saved) == 1
+        assert saved[0]["sku"] == "VAR-001-A"
+        assert saved[0]["name"] == "Wide walnut"
+        assert saved[0]["price_adjustment"] == 500
+        assert saved[0]["lead_time_days"] == 21
+        assert saved[0]["primary_image_url"] == "/images/var-a.jpg"
+        assert saved[0]["family_ids"] == [family.id]
+
+        db_session.expire_all()
+        result = await db_session.execute(
+            select(ProductVariation)
+            .options(selectinload(ProductVariation.families))
+            .where(ProductVariation.product_id == product_id)
+        )
+        variation = result.scalar_one()
+        assert variation.width == 22.5
+        assert variation.upholstery_amount == 1.25
+        assert variation.upholstery_enabled is False
+        assert [f.id for f in variation.families] == [family.id]
     
     @pytest.mark.asyncio
     async def test_create_product_admin_unauthorized(self, async_client: AsyncClient, db_session: AsyncSession):
