@@ -8,6 +8,7 @@ import { resolveImageUrl } from '../../../../utils/apiHelpers';
 import { getInstallations } from '../../../../services/contentService';
 import { listFamilies, searchProducts, uploadCatalogImage } from '../../../../services/catalogToolsService';
 import { PAGE_TYPES, modelLabel } from './pageModel';
+import { apiErrorText } from '../../formFeedback';
 
 const INPUT = 'w-full px-3 py-2 bg-dark-700 border border-dark-600 rounded-lg text-sm text-dark-50 focus:border-primary-500 outline-none';
 
@@ -238,7 +239,7 @@ export const ImagePicker = ({ isOpen, onClose, onPick, productImages = [], allow
       const result = await uploadCatalogImage(file);
       choose(result.url);
     } catch (err) {
-      setError(err?.response?.data?.detail || 'Upload failed');
+      setError(apiErrorText(err, 'Upload failed'));
     } finally {
       setUploading(false);
     }

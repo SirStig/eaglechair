@@ -18,6 +18,7 @@ import PermanentDeleteModal from '../PermanentDeleteModal';
 import ResponsiveImage from '../../ui/ResponsiveImage';
 import DeleteGate from '../DeleteGate';
 import { useUrlState } from '../../../hooks/useUrlState';
+import { apiErrorText } from '../formFeedback';
 
 const MATERIAL_TYPE_OPTIONS = [{ value: 'Vinyl', label: 'Vinyl' }, { value: 'Fabric', label: 'Fabric' }, { value: 'Leather', label: 'Leather' }, { value: 'Faux Leather', label: 'Faux Leather' }, { value: 'Mesh', label: 'Mesh' }];
 const UPHOLSTERY_GRADE_OPTIONS = [{ value: 'A', label: 'Grade A' }, { value: 'B', label: 'Grade B' }, { value: 'C', label: 'Grade C' }, { value: 'Premium', label: 'Premium' }, { value: 'Luxury', label: 'Luxury' }];
@@ -148,7 +149,7 @@ const UpholsteryManagement = () => {
           toast.success(`${upholstery.name} archived`);
         } catch (error) {
           console.error('Failed to delete upholstery:', error);
-          toast.error(error.response?.data?.detail || 'Failed to delete upholstery');
+          toast.error(apiErrorText(error, 'Failed to delete upholstery'));
         }
       }
     });
@@ -162,7 +163,7 @@ const UpholsteryManagement = () => {
       await fetchCounts();
     } catch (error) {
       console.error('Failed to restore upholstery:', error);
-      toast.error(error.response?.data?.detail || 'Failed to restore upholstery');
+      toast.error(apiErrorText(error, 'Failed to restore upholstery'));
     }
   };
 
@@ -177,7 +178,7 @@ const UpholsteryManagement = () => {
       await fetchCounts();
     } catch (error) {
       console.error('Failed to permanently delete upholstery:', error);
-      toast.error(error.response?.data?.detail || 'Failed to permanently delete upholstery');
+      toast.error(apiErrorText(error, 'Failed to permanently delete upholstery'));
     } finally {
       setPermDeleting(false);
     }
@@ -215,7 +216,7 @@ const UpholsteryManagement = () => {
         toast.success('Display order updated');
         fetchUpholsteries();
       } catch (err) {
-        toast.error(err.response?.data?.detail || 'Failed to update order');
+        toast.error(apiErrorText(err, 'Failed to update order'));
         throw err;
       }
     },

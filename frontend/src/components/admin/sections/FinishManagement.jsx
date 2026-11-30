@@ -17,6 +17,7 @@ import { useAdminRefresh } from '../../../contexts/AdminRefreshContext';
 import ResponsiveImage from '../../ui/ResponsiveImage';
 import DeleteGate from '../DeleteGate';
 import { useUrlState } from '../../../hooks/useUrlState';
+import { apiErrorText } from '../formFeedback';
 
 const FINISH_TYPE_OPTIONS = [{ value: 'Wood Stain', label: 'Wood Stain' }, { value: 'Paint', label: 'Paint' }, { value: 'Metal', label: 'Metal' }, { value: 'Powder Coat', label: 'Powder Coat' }, { value: 'Lacquer', label: 'Lacquer' }, { value: 'Veneer', label: 'Veneer' }, { value: 'Chrome', label: 'Chrome' }];
 const FINISH_GRADE_OPTIONS = [{ value: 'Standard', label: 'Standard' }, { value: 'Premium', label: 'Premium' }, { value: 'Premium Plus', label: 'Premium Plus' }, { value: 'Artisan', label: 'Artisan' }];
@@ -145,7 +146,7 @@ const FinishManagement = () => {
       await fetchCounts();
     } catch (error) {
       console.error('Failed to delete finish:', error);
-      toast.error(error.response?.data?.detail || 'Failed to delete finish');
+      toast.error(apiErrorText(error, 'Failed to delete finish'));
     }
   };
 
@@ -157,7 +158,7 @@ const FinishManagement = () => {
       await fetchCounts();
     } catch (error) {
       console.error('Failed to restore finish:', error);
-      toast.error(error.response?.data?.detail || 'Failed to restore finish');
+      toast.error(apiErrorText(error, 'Failed to restore finish'));
     }
   };
 
@@ -172,7 +173,7 @@ const FinishManagement = () => {
       await fetchCounts();
     } catch (error) {
       console.error('Failed to permanently delete finish:', error);
-      toast.error('Failed to permanently delete finish');
+      toast.error(apiErrorText(error, 'Failed to permanently delete finish'));
     } finally {
       setPermDeleting(false);
     }
@@ -210,7 +211,7 @@ const FinishManagement = () => {
         toast.success('Display order updated');
         fetchFinishes();
       } catch (err) {
-        toast.error(err.response?.data?.detail || 'Failed to update order');
+        toast.error(apiErrorText(err, 'Failed to update order'));
         throw err;
       }
     },

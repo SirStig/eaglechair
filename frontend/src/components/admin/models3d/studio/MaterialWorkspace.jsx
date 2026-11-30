@@ -23,6 +23,7 @@ import {
   Field, InfoRows, SearchInput, Section, Segmented, Slider, Toggle, inputClass,
 } from './ui';
 import { formatBytes } from './format';
+import { apiErrorText } from '../../formFeedback';
 
 const SHAPES = [
   { value: 'sphere', label: 'Sphere' },
@@ -134,7 +135,7 @@ export default function MaterialWorkspace({ library, setLibrary, refreshLibrary,
       setSelectedId(created.id, { push: true });
       toast.success(`Material "${created.name}" added as ${KINDS[created.kind]?.label || created.kind}`);
     } catch (err) {
-      toast.error(err?.message || 'Upload failed');
+      toast.error(apiErrorText(err, 'Upload failed'));
     } finally {
       setUploading(false);
     }
@@ -156,7 +157,7 @@ export default function MaterialWorkspace({ library, setLibrary, refreshLibrary,
       }
       toast.success('Material saved');
     } catch (err) {
-      toast.error(err?.message || 'Save failed');
+      toast.error(apiErrorText(err, 'Save failed'));
     }
   };
 
@@ -167,7 +168,7 @@ export default function MaterialWorkspace({ library, setLibrary, refreshLibrary,
       await refreshLibrary();
       toast.success('Material deleted');
     } catch (err) {
-      toast.error(err?.message || 'Delete failed');
+      toast.error(apiErrorText(err, 'Delete failed'));
     }
   };
 

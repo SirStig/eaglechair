@@ -29,6 +29,7 @@ import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
 import { useSetUrlParams, useUrlState } from '../../../hooks/useUrlState';
 import ProductAnalyticsPanel from '../ProductAnalyticsPanel';
 import { CsvButton, Delta, EmptyRow, Funnel, Panel, RankedList, Segmented } from '../analyticsUi';
+import { apiErrorText } from '../formFeedback';
 import {
   INTERACTION_LABELS,
   MATERIAL_TYPE_LABELS,
@@ -135,7 +136,7 @@ function DigestModal({ onClose }) {
       const res = await apiClient.post('/api/v1/admin/dashboard/analytics/digest/send');
       setStatus({ ok: true, text: `Sent to ${res.sent_to}.` });
     } catch (err) {
-      setStatus({ ok: false, text: err?.response?.data?.detail || 'The email could not be sent.' });
+      setStatus({ ok: false, text: apiErrorText(err, 'The email could not be sent.') });
     } finally {
       setSending(false);
     }

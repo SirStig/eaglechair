@@ -16,6 +16,7 @@ import StatusTabs from '../StatusTabs';
 import PermanentDeleteModal from '../PermanentDeleteModal';
 import { useToast } from '../../../contexts/ToastContext';
 import { useUrlState } from '../../../hooks/useUrlState';
+import { apiErrorText } from '../formFeedback';
 
 const BULK_ACTIONS = [
   ...ACTIVE_ACTIONS,
@@ -51,7 +52,7 @@ const SupplierLinkManagement = () => {
       setSources(response || []);
     } catch (error) {
       console.error('Failed to fetch supplier links:', error);
-      toast.error(error.response?.data?.detail || 'Failed to load supplier links');
+      toast.error(apiErrorText(error, 'Failed to load supplier links'));
     } finally {
       setLoading(false);
     }
@@ -106,7 +107,7 @@ const SupplierLinkManagement = () => {
       toast.success('Supplier link archived');
       fetchSources();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to archive supplier link');
+      toast.error(apiErrorText(error, 'Failed to archive supplier link'));
     }
   };
 
@@ -116,7 +117,7 @@ const SupplierLinkManagement = () => {
       toast.success('Supplier link restored');
       fetchSources();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to restore supplier link');
+      toast.error(apiErrorText(error, 'Failed to restore supplier link'));
     }
   };
 
@@ -128,7 +129,7 @@ const SupplierLinkManagement = () => {
       setPermDeleteTarget(null);
       fetchSources();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to permanently delete supplier link');
+      toast.error(apiErrorText(error, 'Failed to permanently delete supplier link'));
     } finally {
       setPermDeleting(false);
     }
@@ -142,7 +143,7 @@ const SupplierLinkManagement = () => {
         toast.success('Display order updated');
         fetchSources();
       } catch (err) {
-        toast.error(err.response?.data?.detail || 'Failed to update order');
+        toast.error(apiErrorText(err, 'Failed to update order'));
         throw err;
       }
     },

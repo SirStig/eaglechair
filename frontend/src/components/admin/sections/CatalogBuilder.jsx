@@ -13,6 +13,7 @@ import CatalogBuilderEditor from './catalogBuilder/CatalogBuilderEditor';
 import { newPage } from './catalogBuilder/pageModel';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
 import DeleteGate from '../DeleteGate';
+import { apiErrorText, fieldErrorsFromApi, invalidInputClass } from '../formFeedback';
 
 const formatDate = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 
@@ -35,6 +36,7 @@ const CatalogBuilder = () => {
   const [opening, setOpening] = useState(null);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
+  const [nameError, setNameError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [buildingSample, setBuildingSample] = useState(false);
 
@@ -42,7 +44,7 @@ const CatalogBuilder = () => {
     try {
       setProjects(await listProjects());
     } catch (error) {
-      toastError(error?.response?.data?.detail || 'Failed to load catalogs');
+      toastError(apiErrorText(error, 'Failed to load catalogs'));
     } finally {
       setLoading(false);
     }
@@ -65,7 +67,7 @@ const CatalogBuilder = () => {
     getProject(openId)
       .then((project) => { if (fetchingId.current === openId) setOpen(project); })
       .catch((error) => {
-        toastError(error?.response?.data?.detail || 'Could not open the catalog');
+        toastError(apiErrorText(error, 'Could not open the catalog'));
         setParams({ catalog: null, page: null, tab: null });
       })
       .finally(() => {
@@ -98,7 +100,9 @@ const CatalogBuilder = () => {
       setNewName('');
       showProject(project);
     } catch (error) {
-      toast.error(error?.response?.data?.detail || 'Could not create the catalog');
+      const text = apiErrorText(error, 'Could not create the catalog');
+      setNameError(fieldErrorsFromApi(error, ['name']).name || '');
+      toast.error(text);
     }
   };
 
@@ -109,7 +113,7 @@ const CatalogBuilder = () => {
       setCreating(false);
       showProject(project);
     } catch (error) {
-      toast.error(error?.response?.data?.detail || 'Could not build the sample catalog');
+      toast.error(apiErrorText(error, 'Could not build the sample catalog'));
     } finally {
       setBuildingSample(false);
     }
@@ -121,7 +125,7 @@ const CatalogBuilder = () => {
       toast.success('Catalog duplicated');
       load();
     } catch (error) {
-      toast.error(error?.response?.data?.detail || 'Could not duplicate the catalog');
+      toast.error(apiErrorText(error, 'Could not duplicate the catalog'));
     }
   };
 
@@ -132,7 +136,7 @@ const CatalogBuilder = () => {
       setConfirmDelete(null);
       load();
     } catch (error) {
-      toast.error(error?.response?.data?.detail || 'Could not delete the catalog');
+      toast.error(apiErrorText(error, 'Could not delete the catalog'));
     }
   };
 
@@ -232,12 +236,16 @@ const CatalogBuilder = () => {
               <p className="text-sm text-dark-300">Starts with a cover and a contents page; you add the products.</p>
             </div>
             <input
-              className="w-full px-3 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 outline-none"
+              id="name"
+              aria-invalid={nameError ? true : undefined}
+              aria-describedby={nameError ? 'name-error' : undefined}
+              className={`w-full px-3 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 outline-none ${invalidInputClass(!!nameError)}`}
               placeholder={`Eagle Chair Catalog ${new Date().getFullYear()}`}
               value={newName}
-              onChange={(e) => setNewName(e.target.value)}
+              onChange={(e) => { setNewName(e.target.value); setNameError(''); }}
               aria-label="Catalog name"
             />
+            {nameError && <p id="name-error" className="text-xs text-red-300" role="alert">{nameError}</p>}
             <div className="flex justify-end gap-2">
               <Button size="sm" variant="ghost" onClick={() => setCreating(false)}>Cancel</Button>
               <Button size="sm" type="submit">Create blank</Button>

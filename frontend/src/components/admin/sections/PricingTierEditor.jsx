@@ -213,6 +213,7 @@ const PricingTierEditor = ({ tier, onBack, onSave }) => {
                 </label>
 
                 {!formData.applies_to_all_products && (
+                  <>
                   <FieldError id="specific_categories" error={feedback.errors.specific_categories} />
                   <div
                     id="specific_categories"
@@ -248,6 +249,7 @@ const PricingTierEditor = ({ tier, onBack, onSave }) => {
                       </div>
                     )}
                   </div>
+                  </>
                 )}
               </div>
             </div>

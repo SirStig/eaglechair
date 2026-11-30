@@ -60,6 +60,7 @@ function SortableTh({ label, sortKey, activeSortBy, sortDir, onSort, className =
 import { useToast } from '../../../contexts/ToastContext';
 import { useAdminRefresh } from '../../../contexts/AdminRefreshContext';
 import DeleteGate from '../DeleteGate';
+import { apiErrorText } from '../formFeedback';
 
 function SortableCategoryRow({ category, index, isExpanded, hasSubcategories, onToggle, getSubcategoryCount, getCategoryName, handleEdit, handleDelete, handleCreateSubcategory, handleEditSubcategory, handleDeleteSubcategory, expandedCategories, dragDisabled, catSel, subSel }) {
   const {
@@ -362,7 +363,7 @@ const CategoryManagement = () => {
       await fetchCategories();
     } catch (error) {
       console.error('Failed to delete category:', error);
-      toast.error(error.response?.data?.detail || 'Failed to delete category');
+      toast.error(apiErrorText(error, 'Failed to delete category'));
     }
   };
 
@@ -379,7 +380,7 @@ const CategoryManagement = () => {
       await fetchCategories();
     } catch (error) {
       console.error('Failed to delete subcategory:', error);
-      toast.error(error.response?.data?.detail || 'Failed to delete subcategory');
+      toast.error(apiErrorText(error, 'Failed to delete subcategory'));
     }
   };
 
@@ -390,7 +391,7 @@ const CategoryManagement = () => {
       await fetchCategories();
     } catch (error) {
       console.error('Failed to restore category:', error);
-      toast.error(error.response?.data?.detail || 'Failed to restore category');
+      toast.error(apiErrorText(error, 'Failed to restore category'));
     }
   };
 
@@ -401,7 +402,7 @@ const CategoryManagement = () => {
       await fetchCategories();
     } catch (error) {
       console.error('Failed to restore subcategory:', error);
-      toast.error(error.response?.data?.detail || 'Failed to restore subcategory');
+      toast.error(apiErrorText(error, 'Failed to restore subcategory'));
     }
   };
 
@@ -418,7 +419,7 @@ const CategoryManagement = () => {
       await fetchCategories();
     } catch (error) {
       console.error('Failed to permanently delete:', error);
-      toast.error(error.response?.data?.detail || 'Failed to permanently delete');
+      toast.error(apiErrorText(error, 'Failed to permanently delete'));
     } finally {
       setPermDeleting(false);
     }
@@ -586,7 +587,7 @@ const CategoryManagement = () => {
         toast.success('Display order updated');
         fetchCategories();
       } catch (err) {
-        toast.error(err.response?.data?.detail || 'Failed to update order');
+        toast.error(apiErrorText(err, 'Failed to update order'));
         throw err;
       }
     },

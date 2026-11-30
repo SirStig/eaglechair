@@ -6,6 +6,7 @@ import apiClient from '../../../config/apiClient';
 import AdminQuoteDetailView from './AdminQuoteDetailView';
 import { useAdminRefresh } from '../../../contexts/AdminRefreshContext';
 import { useToast } from '../../../contexts/ToastContext';
+import { apiErrorText } from '../formFeedback';
 import TableSortHead from '../TableSortHead';
 import PaginationBar from '../PaginationBar';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
@@ -145,7 +146,7 @@ const QuoteManagement = () => {
       fetchQuotes();
     } catch (error) {
       console.error('Failed to update quote status:', error);
-      alert('Failed to update quote status');
+      toast.error(apiErrorText(error, 'Failed to update quote status'));
     }
   };
 

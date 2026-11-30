@@ -5,6 +5,7 @@ import {
   FileText, Loader2, Search, X,
 } from 'lucide-react';
 import Card from '../../ui/Card';
+import { apiErrorText } from '../formFeedback';
 import Button from '../../ui/Button';
 import ResponsiveImage from '../../ui/ResponsiveImage';
 import { resolveImageUrl, formatStockStatus } from '../../../utils/apiHelpers';
@@ -31,7 +32,7 @@ const INPUT = 'px-3 py-2 bg-dark-700 border border-dark-600 rounded-lg text-sm t
 
 const modelLabel = (p) => [p.model_number, p.model_suffix].filter(Boolean).join(' ');
 const categoryLabel = (p) => [p.parent_category_name, p.category_name].filter(Boolean).join(' / ');
-const errorText = (error, fallback) => error?.response?.data?.detail || fallback;
+const errorText = (error, fallback) => apiErrorText(error, fallback);
 
 /** Click-to-edit text cell; commits on Enter / blur, Escape cancels. */
 const EditableText = ({ value, onSave, className = '', placeholder = '—' }) => {

@@ -12,6 +12,7 @@ import { booleanAction, retiredBy } from '../bulk/bulkActions';
 import { SelectAllCheckbox, RowCheckbox } from '../bulk/SelectCheckbox';
 import DeleteGate from '../DeleteGate';
 import { useUrlState } from '../../../hooks/useUrlState';
+import { apiErrorText, fieldErrorsFromApi, invalidInputClass } from '../formFeedback';
 
 const BASE = '/api/v1/admin/inquiries';
 const PAGE_SIZE = 100;
@@ -67,6 +68,7 @@ const InquiryManagement = ({ onUnreadChange }) => {
   const [error, setError] = useState(null);
   const [selectedId, setSelectedId] = useUrlState('inquiry', null, { type: 'number', push: true });
   const [notes, setNotes] = useState('');
+  const [notesError, setNotesError] = useState('');
   const [notesForId, setNotesForId] = useState(null);
   const [savingNotes, setSavingNotes] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(null);
@@ -130,7 +132,7 @@ const InquiryManagement = ({ onUnreadChange }) => {
       const updated = await patch(selected.id, { is_responded: !selected.is_responded });
       toast.success(updated.is_responded ? 'Marked as responded' : 'Marked as needing a reply');
     } catch (err) {
-      toast.error(`Couldn't update inquiry: ${err.message}`);
+      toast.error(apiErrorText(err, "Couldn't update inquiry"));
     }
   };
 
@@ -139,7 +141,7 @@ const InquiryManagement = ({ onUnreadChange }) => {
       await patch(selected.id, { is_read: false, is_responded: false });
       setSelectedId(null, { push: false });
     } catch (err) {
-      toast.error(`Couldn't update inquiry: ${err.message}`);
+      toast.error(apiErrorText(err, "Couldn't update inquiry"));
     }
   };
 
@@ -149,7 +151,10 @@ const InquiryManagement = ({ onUnreadChange }) => {
       await patch(selected.id, { admin_notes: notes });
       toast.success('Notes saved');
     } catch (err) {
-      toast.error(`Couldn't save notes: ${err.message}`);
+      const text = apiErrorText(err, "Couldn't save notes");
+      const mapped = fieldErrorsFromApi(err, ['admin_notes']);
+      setNotesError(mapped.admin_notes || '');
+      toast.error(text);
     } finally {
       setSavingNotes(false);
     }
@@ -164,7 +169,7 @@ const InquiryManagement = ({ onUnreadChange }) => {
       if (selectedId === item.id) setSelectedId(null, { push: false });
       await load();
     } catch (err) {
-      toast.error(`Couldn't delete inquiry: ${err.message}`);
+      toast.error(apiErrorText(err, "Couldn't delete inquiry"));
     }
   };
 
@@ -352,10 +357,13 @@ const InquiryManagement = ({ onUnreadChange }) => {
                     id="inquiry-notes"
                     rows={3}
                     value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
+                    aria-invalid={notesError ? true : undefined}
+                    aria-describedby={notesError ? 'inquiry-notes-error' : undefined}
+                    onChange={(e) => { setNotes(e.target.value); setNotesError(''); }}
                     placeholder="Who followed up, what was promised…"
-                    className="w-full resize-y rounded-lg border border-dark-500 bg-dark-900 px-3.5 py-2.5 text-sm text-dark-50 placeholder-dark-300 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/50"
+                    className={`w-full resize-y rounded-lg border border-dark-500 bg-dark-900 px-3.5 py-2.5 text-sm text-dark-50 placeholder-dark-300 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/50 ${invalidInputClass(!!notesError)}`}
                   />
+                  {notesError && <p id="inquiry-notes-error" className="mt-1.5 text-xs text-red-300" role="alert">{notesError}</p>}
                   <div className="mt-2 flex justify-end">
                     <Button
                       variant="ghost"

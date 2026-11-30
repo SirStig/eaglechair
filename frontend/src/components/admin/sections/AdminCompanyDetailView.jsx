@@ -1,9 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import Card from '../../ui/Card';
 import Button from '../../ui/Button';
 import Input from '../../ui/Input';
 import apiClient from '../../../config/apiClient';
+import { useToast } from '../../../contexts/ToastContext';
+import { FieldError } from '../formFeedback.jsx';
+import { apiErrorText, fieldErrorsFromApi, focusFirstInvalid, invalidInputClass, requiredErrors } from '../formFeedback';
 import {
   Save,
   Edit2,
@@ -25,19 +28,32 @@ import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
 import RecordHistoryLink from '../RecordHistoryLink';
 import DeleteGate from '../DeleteGate';
 
+const COMPANY_FIELDS = [
+  'company_name', 'legal_name', 'tax_id', 'industry', 'website',
+  'rep_first_name', 'rep_last_name', 'rep_title', 'rep_email', 'rep_phone',
+  'billing_address_line1', 'billing_address_line2', 'billing_city', 'billing_state', 'billing_zip', 'billing_country',
+  'status', 'resale_certificate', 'credit_limit', 'payment_terms', 'admin_notes', 'pricing_tier_id',
+];
+const ADDRESS_FIELDS = ['label', 'line1', 'line2', 'city', 'state', 'zip', 'country'];
+
 const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
+  const toast = useToast();
+  const formRef = useRef(null);
+  const addressRef = useRef(null);
   const [company, setCompany] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({});
   const [error, setError] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
   const [pricingTiers, setPricingTiers] = useState([]);
   const [loadingTiers, setLoadingTiers] = useState(false);
   const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState(null);
   const [addressForm, setAddressForm] = useState({ label: '', line1: '', line2: '', city: '', state: '', zip: '', country: 'USA' });
   const [addressSaving, setAddressSaving] = useState(false);
+  const [addressErrors, setAddressErrors] = useState({});
 
   useEffect(() => {
     if (companyId) {
@@ -114,17 +130,49 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
     }
   };
 
+  const clearCompanyField = (name) => {
+    setFieldErrors((prev) => {
+      if (!prev[name]) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
+  };
+
+  const setCompanyField = (name, value) => {
+    clearCompanyField(name);
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
   const handleSave = async () => {
+    const missing = requiredErrors(formData, {
+      company_name: 'Company name',
+      rep_first_name: 'First name',
+      rep_last_name: 'Last name',
+      rep_email: 'Email',
+      rep_phone: 'Phone',
+    });
+    if (Object.keys(missing).length) {
+      setFieldErrors(missing);
+      setError('Please fix the highlighted fields.');
+      toast.error('Please fix the highlighted fields.');
+      requestAnimationFrame(() => focusFirstInvalid(formRef.current));
+      return;
+    }
     try {
       setSaving(true);
       setError(null);
+      setFieldErrors({});
       await apiClient.patch(`/api/v1/admin/companies/${companyId}`, formData);
       setIsEditing(false);
       await loadCompany();
       if (onUpdated) onUpdated();
     } catch (err) {
       console.error('Error saving company:', err);
-      setError(err.response?.data?.detail || err.response?.data?.message || 'Failed to save company. Please try again.');
+      const text = apiErrorText(err, 'Failed to save company.');
+      toast.error(text);
+      setFieldErrors(fieldErrorsFromApi(err, COMPANY_FIELDS));
+      requestAnimationFrame(() => focusFirstInvalid(formRef.current));
     } finally {
       setSaving(false);
     }
@@ -133,6 +181,7 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
   const openAddAddress = () => {
     setEditingAddressId(null);
     setAddressForm({ label: '', line1: '', line2: '', city: '', state: '', zip: '', country: 'USA' });
+    setAddressErrors({});
     setAddressModalOpen(true);
   };
 
@@ -147,7 +196,18 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
       zip: addr.zip || '',
       country: addr.country || 'USA',
     });
+    setAddressErrors({});
     setAddressModalOpen(true);
+  };
+
+  const setAddressField = (name, value) => {
+    setAddressErrors((prev) => {
+      if (!prev[name]) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
+    setAddressForm((prev) => ({ ...prev, [name]: value }));
   };
 
   const closeAddressModal = () => {
@@ -156,10 +216,14 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
   };
 
   const saveAddress = async () => {
-    if (!addressForm.line1?.trim() || !addressForm.city?.trim() || !addressForm.state?.trim() || !addressForm.zip?.trim()) {
-      alert('Please fill in required address fields.');
+    const missing = requiredErrors(addressForm, { line1: 'Address line 1', city: 'City', state: 'State', zip: 'ZIP' });
+    if (Object.keys(missing).length) {
+      setAddressErrors(missing);
+      toast.error('Please fix the highlighted fields.');
+      requestAnimationFrame(() => focusFirstInvalid(addressRef.current));
       return;
     }
+    setAddressErrors({});
     try {
       setAddressSaving(true);
       if (editingAddressId) {
@@ -171,7 +235,10 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
       closeAddressModal();
     } catch (err) {
       console.error('Error saving address:', err);
-      alert('Failed to save address.');
+      const text = apiErrorText(err, 'Failed to save address.');
+      toast.error(text);
+      setAddressErrors(fieldErrorsFromApi(err, ADDRESS_FIELDS));
+      requestAnimationFrame(() => focusFirstInvalid(addressRef.current));
     } finally {
       setAddressSaving(false);
     }
@@ -184,7 +251,7 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
       await loadCompany();
     } catch (err) {
       console.error('Error deleting address:', err);
-      alert('Failed to delete address.');
+      toast.error(apiErrorText(err, 'Failed to delete address.'));
     }
   };
 
@@ -221,6 +288,7 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
       });
     }
     setError(null);
+    setFieldErrors({});
   };
 
   const getStatusBadge = (status) => {
@@ -324,7 +392,7 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
       )}
 
       {/* Company Info */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div ref={formRef} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Main Details */}
         <div className="lg:col-span-2 space-y-6">
           {/* Company Information */}
@@ -336,41 +404,51 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-2">Company Name *</label>
                     <Input
+                      id="company_name"
+                      error={fieldErrors.company_name}
                       value={formData.company_name}
-                      onChange={(e) => setFormData({ ...formData, company_name: e.target.value })}
+                      onChange={(e) => setCompanyField('company_name', e.target.value)}
                       placeholder="Company Name"
                     />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-2">Legal Name</label>
                     <Input
+                      id="legal_name"
+                      error={fieldErrors.legal_name}
                       value={formData.legal_name || ''}
-                      onChange={(e) => setFormData({ ...formData, legal_name: e.target.value })}
+                      onChange={(e) => setCompanyField('legal_name', e.target.value)}
                       placeholder="Legal Name"
                     />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-2">Tax ID</label>
                     <Input
+                      id="tax_id"
+                      error={fieldErrors.tax_id}
                       value={formData.tax_id || ''}
-                      onChange={(e) => setFormData({ ...formData, tax_id: e.target.value })}
+                      onChange={(e) => setCompanyField('tax_id', e.target.value)}
                       placeholder="Tax ID / EIN"
                     />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-2">Industry</label>
                     <Input
+                      id="industry"
+                      error={fieldErrors.industry}
                       value={formData.industry || ''}
-                      onChange={(e) => setFormData({ ...formData, industry: e.target.value })}
+                      onChange={(e) => setCompanyField('industry', e.target.value)}
                       placeholder="Industry"
                     />
                   </div>
                   <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-dark-300 mb-2">Website</label>
                     <Input
+                      id="website"
                       type="url"
+                      error={fieldErrors.website}
                       value={formData.website || ''}
-                      onChange={(e) => setFormData({ ...formData, website: e.target.value })}
+                      onChange={(e) => setCompanyField('website', e.target.value)}
                       placeholder="https://example.com"
                     />
                   </div>
@@ -419,16 +497,20 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-2">First Name *</label>
                     <Input
+                      id="rep_first_name"
+                      error={fieldErrors.rep_first_name}
                       value={formData.rep_first_name}
-                      onChange={(e) => setFormData({ ...formData, rep_first_name: e.target.value })}
+                      onChange={(e) => setCompanyField('rep_first_name', e.target.value)}
                       placeholder="First Name"
                     />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-2">Last Name *</label>
                     <Input
+                      id="rep_last_name"
+                      error={fieldErrors.rep_last_name}
                       value={formData.rep_last_name}
-                      onChange={(e) => setFormData({ ...formData, rep_last_name: e.target.value })}
+                      onChange={(e) => setCompanyField('rep_last_name', e.target.value)}
                       placeholder="Last Name"
                     />
                   </div>
@@ -436,25 +518,31 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
                     <label className="block text-sm font-medium text-dark-300 mb-2">Title</label>
                     <Input
                       value={formData.rep_title || ''}
-                      onChange={(e) => setFormData({ ...formData, rep_title: e.target.value })}
+                      id="rep_title"
+                      error={fieldErrors.rep_title}
+                      onChange={(e) => setCompanyField('rep_title', e.target.value)}
                       placeholder="Job Title"
                     />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-2">Email *</label>
                     <Input
+                      id="rep_email"
                       type="email"
+                      error={fieldErrors.rep_email}
                       value={formData.rep_email}
-                      onChange={(e) => setFormData({ ...formData, rep_email: e.target.value })}
+                      onChange={(e) => setCompanyField('rep_email', e.target.value)}
                       placeholder="email@example.com"
                     />
                   </div>
                   <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-dark-300 mb-2">Phone *</label>
                     <Input
+                      id="rep_phone"
                       type="tel"
+                      error={fieldErrors.rep_phone}
                       value={formData.rep_phone}
-                      onChange={(e) => setFormData({ ...formData, rep_phone: e.target.value })}
+                      onChange={(e) => setCompanyField('rep_phone', e.target.value)}
                       placeholder="Phone Number"
                     />
                   </div>
@@ -493,37 +581,49 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
             {isEditing ? (
               <div className="space-y-3">
                 <Input
+                  id="billing_address_line1"
+                  error={fieldErrors.billing_address_line1}
                   placeholder="Address Line 1"
                   value={formData.billing_address_line1 || ''}
-                  onChange={(e) => setFormData({ ...formData, billing_address_line1: e.target.value })}
+                  onChange={(e) => setCompanyField('billing_address_line1', e.target.value)}
                 />
                 <Input
+                  id="billing_address_line2"
+                  error={fieldErrors.billing_address_line2}
                   placeholder="Address Line 2 (optional)"
                   value={formData.billing_address_line2 || ''}
-                  onChange={(e) => setFormData({ ...formData, billing_address_line2: e.target.value })}
+                  onChange={(e) => setCompanyField('billing_address_line2', e.target.value)}
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <Input
+                    id="billing_city"
+                    error={fieldErrors.billing_city}
                     placeholder="City"
                     value={formData.billing_city || ''}
-                    onChange={(e) => setFormData({ ...formData, billing_city: e.target.value })}
+                    onChange={(e) => setCompanyField('billing_city', e.target.value)}
                   />
                   <Input
+                    id="billing_state"
+                    error={fieldErrors.billing_state}
                     placeholder="State"
                     value={formData.billing_state || ''}
-                    onChange={(e) => setFormData({ ...formData, billing_state: e.target.value })}
+                    onChange={(e) => setCompanyField('billing_state', e.target.value)}
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <Input
+                    id="billing_zip"
+                    error={fieldErrors.billing_zip}
                     placeholder="ZIP"
                     value={formData.billing_zip || ''}
-                    onChange={(e) => setFormData({ ...formData, billing_zip: e.target.value })}
+                    onChange={(e) => setCompanyField('billing_zip', e.target.value)}
                   />
                   <Input
+                    id="billing_country"
+                    error={fieldErrors.billing_country}
                     placeholder="Country"
                     value={formData.billing_country || 'USA'}
-                    onChange={(e) => setFormData({ ...formData, billing_country: e.target.value })}
+                    onChange={(e) => setCompanyField('billing_country', e.target.value)}
                   />
                 </div>
               </div>
@@ -581,18 +681,18 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
             </div>
             {addressModalOpen && (
               <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onClick={closeAddressModal}>
-                <div className="bg-dark-700 border border-dark-600 rounded-lg shadow-xl max-w-md w-full p-6 space-y-4" onClick={e => e.stopPropagation()}>
+                <div ref={addressRef} className="bg-dark-700 border border-dark-600 rounded-lg shadow-xl max-w-md w-full p-6 space-y-4" onClick={e => e.stopPropagation()}>
                   <h3 className="text-lg font-semibold text-dark-50">{editingAddressId ? 'Edit' : 'Add'} Shipping Address</h3>
-                  <Input placeholder="Label (e.g. Warehouse)" value={addressForm.label} onChange={e => setAddressForm(f => ({ ...f, label: e.target.value }))} />
-                  <Input placeholder="Address Line 1 *" value={addressForm.line1} onChange={e => setAddressForm(f => ({ ...f, line1: e.target.value }))} />
-                  <Input placeholder="Address Line 2" value={addressForm.line2} onChange={e => setAddressForm(f => ({ ...f, line2: e.target.value }))} />
+                  <Input id="label" placeholder="Label (e.g. Warehouse)" value={addressForm.label} error={addressErrors.label} onChange={(e) => setAddressField('label', e.target.value)} />
+                  <Input id="line1" placeholder="Address Line 1 *" value={addressForm.line1} error={addressErrors.line1} onChange={(e) => setAddressField('line1', e.target.value)} />
+                  <Input id="line2" placeholder="Address Line 2" value={addressForm.line2} error={addressErrors.line2} onChange={(e) => setAddressField('line2', e.target.value)} />
                   <div className="grid grid-cols-2 gap-2">
-                    <Input placeholder="City *" value={addressForm.city} onChange={e => setAddressForm(f => ({ ...f, city: e.target.value }))} />
-                    <Input placeholder="State *" value={addressForm.state} onChange={e => setAddressForm(f => ({ ...f, state: e.target.value }))} />
+                    <Input id="city" placeholder="City *" value={addressForm.city} error={addressErrors.city} onChange={(e) => setAddressField('city', e.target.value)} />
+                    <Input id="state" placeholder="State *" value={addressForm.state} error={addressErrors.state} onChange={(e) => setAddressField('state', e.target.value)} />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    <Input placeholder="ZIP *" value={addressForm.zip} onChange={e => setAddressForm(f => ({ ...f, zip: e.target.value }))} />
-                    <Input placeholder="Country" value={addressForm.country} onChange={e => setAddressForm(f => ({ ...f, country: e.target.value }))} />
+                    <Input id="zip" placeholder="ZIP *" value={addressForm.zip} error={addressErrors.zip} onChange={(e) => setAddressField('zip', e.target.value)} />
+                    <Input id="country" placeholder="Country" value={addressForm.country} error={addressErrors.country} onChange={(e) => setAddressField('country', e.target.value)} />
                   </div>
                   <div className="flex justify-end gap-2 pt-2">
                     <Button variant="outline" onClick={closeAddressModal}>Cancel</Button>
@@ -615,15 +715,19 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-2">Status</label>
                     <select
+                      id="status"
                       value={formData.status}
-                      onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                      className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:outline-none focus:ring-2 focus:ring-accent-500"
+                      aria-invalid={fieldErrors.status ? true : undefined}
+                      aria-describedby={fieldErrors.status ? 'status-error' : undefined}
+                      onChange={(e) => setCompanyField('status', e.target.value)}
+                      className={`w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:outline-none focus:ring-2 focus:ring-accent-500 ${invalidInputClass(!!fieldErrors.status)}`}
                     >
                       <option value="pending">Pending</option>
                       <option value="active">Active</option>
                       <option value="suspended">Suspended</option>
                       <option value="inactive">Inactive</option>
                     </select>
+                    <FieldError id="status" error={fieldErrors.status} />
                   </div>
                   <div className="flex items-center gap-2">
                     <input
@@ -692,9 +796,12 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-2">Pricing Tier</label>
                     <select
+                      id="pricing_tier_id"
                       value={formData.pricing_tier_id || ''}
-                      onChange={(e) => setFormData({ ...formData, pricing_tier_id: e.target.value ? parseInt(e.target.value) : null })}
-                      className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:outline-none focus:ring-2 focus:ring-accent-500"
+                      aria-invalid={fieldErrors.pricing_tier_id ? true : undefined}
+                      aria-describedby={fieldErrors.pricing_tier_id ? 'pricing_tier_id-error' : undefined}
+                      onChange={(e) => setCompanyField('pricing_tier_id', e.target.value ? parseInt(e.target.value) : null)}
+                      className={`w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:outline-none focus:ring-2 focus:ring-accent-500 ${invalidInputClass(!!fieldErrors.pricing_tier_id)}`}
                       disabled={loadingTiers}
                     >
                       <option value="">Default Pricing (No Tier)</option>
@@ -704,6 +811,7 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
                         </option>
                       ))}
                     </select>
+                    <FieldError id="pricing_tier_id" error={fieldErrors.pricing_tier_id} />
                     <p className="text-xs text-dark-400 mt-1">
                       Companies without a tier see default pricing (MSRP)
                     </p>
@@ -711,8 +819,10 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-2">Resale Certificate</label>
                     <Input
+                      id="resale_certificate"
+                      error={fieldErrors.resale_certificate}
                       value={formData.resale_certificate || ''}
-                      onChange={(e) => setFormData({ ...formData, resale_certificate: e.target.value })}
+                      onChange={(e) => setCompanyField('resale_certificate', e.target.value)}
                       placeholder="Resale Certificate Number"
                     />
                   </div>
@@ -721,7 +831,9 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
                     <Input
                       type="number"
                       value={formData.credit_limit || ''}
-                      onChange={(e) => setFormData({ ...formData, credit_limit: e.target.value ? parseInt(e.target.value) : null })}
+                      id="credit_limit"
+                      error={fieldErrors.credit_limit}
+                      onChange={(e) => setCompanyField('credit_limit', e.target.value ? parseInt(e.target.value) : null)}
                       placeholder="0"
                     />
                   </div>
@@ -729,7 +841,9 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
                     <label className="block text-sm font-medium text-dark-300 mb-2">Payment Terms</label>
                     <Input
                       value={formData.payment_terms || ''}
-                      onChange={(e) => setFormData({ ...formData, payment_terms: e.target.value })}
+                      id="payment_terms"
+                      error={fieldErrors.payment_terms}
+                      onChange={(e) => setCompanyField('payment_terms', e.target.value)}
                       placeholder="e.g., Net 30"
                     />
                   </div>
@@ -782,13 +896,19 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
           <Card>
             <h3 className="text-lg font-bold text-dark-50 mb-4">Admin Notes</h3>
             {isEditing ? (
+              <>
               <textarea
+                id="admin_notes"
                 value={formData.admin_notes || ''}
-                onChange={(e) => setFormData({ ...formData, admin_notes: e.target.value })}
+                aria-invalid={fieldErrors.admin_notes ? true : undefined}
+                aria-describedby={fieldErrors.admin_notes ? 'admin_notes-error' : undefined}
+                onChange={(e) => setCompanyField('admin_notes', e.target.value)}
                 rows={6}
-                className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:outline-none focus:ring-2 focus:ring-accent-500"
+                className={`w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:outline-none focus:ring-2 focus:ring-accent-500 ${invalidInputClass(!!fieldErrors.admin_notes)}`}
                 placeholder="Internal admin notes..."
               />
+              <FieldError id="admin_notes" error={fieldErrors.admin_notes} />
+              </>
             ) : (
               <p className="text-dark-200 whitespace-pre-wrap">{company?.admin_notes || 'No notes'}</p>
             )}

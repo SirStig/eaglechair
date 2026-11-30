@@ -17,6 +17,7 @@ import { useAdminRefresh } from '../../../contexts/AdminRefreshContext';
 import ResponsiveImage from '../../ui/ResponsiveImage';
 import DeleteGate from '../DeleteGate';
 import { useUrlState } from '../../../hooks/useUrlState';
+import { apiErrorText } from '../formFeedback';
 
 
 // Pick-list options from the distinct non-empty values of `field` in the loaded rows
@@ -135,7 +136,7 @@ const HardwareManagement = () => {
       await fetchCounts();
     } catch (error) {
       console.error('Failed to delete hardware:', error);
-      toast.error(error.response?.data?.detail || 'Failed to delete hardware');
+      toast.error(apiErrorText(error, 'Failed to delete hardware'));
     }
   };
 
@@ -147,7 +148,7 @@ const HardwareManagement = () => {
       await fetchCounts();
     } catch (error) {
       console.error('Failed to restore hardware:', error);
-      toast.error(error.response?.data?.detail || 'Failed to restore hardware');
+      toast.error(apiErrorText(error, 'Failed to restore hardware'));
     }
   };
 
@@ -162,7 +163,7 @@ const HardwareManagement = () => {
       await fetchCounts();
     } catch (error) {
       console.error('Failed to permanently delete hardware:', error);
-      toast.error(error.response?.data?.detail || 'Failed to permanently delete hardware');
+      toast.error(apiErrorText(error, 'Failed to permanently delete hardware'));
     } finally {
       setPermDeleting(false);
     }
@@ -193,7 +194,7 @@ const HardwareManagement = () => {
         toast.success('Display order updated');
         fetchHardware();
       } catch (err) {
-        toast.error(err.response?.data?.detail || 'Failed to update order');
+        toast.error(apiErrorText(err, 'Failed to update order'));
         throw err;
       }
     },

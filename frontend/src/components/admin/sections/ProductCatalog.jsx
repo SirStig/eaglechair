@@ -25,6 +25,7 @@ import DeleteGate from '../DeleteGate';
 import { useUrlState } from '../../../hooks/useUrlState';
 import useProductTaxonomy from '../../../hooks/useProductTaxonomy';
 import ProductTaxonomyFilters from './ProductTaxonomyFilters';
+import { apiErrorText } from '../formFeedback';
 
 /**
  * Product Catalog Management
@@ -204,7 +205,7 @@ const ProductCatalog = ({ onEdit }) => {
       await fetchCounts();
     } catch (error) {
       console.error('Failed to delete product:', error);
-      toast.error('Failed to delete product. Please try again.');
+      toast.error(apiErrorText(error, 'Failed to delete product. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -218,7 +219,7 @@ const ProductCatalog = ({ onEdit }) => {
       await fetchCounts();
     } catch (error) {
       console.error('Failed to restore product:', error);
-      toast.error('Failed to restore product');
+      toast.error(apiErrorText(error, 'Failed to restore product'));
     }
   };
 
@@ -234,7 +235,7 @@ const ProductCatalog = ({ onEdit }) => {
       await fetchCounts();
     } catch (error) {
       console.error('Failed to permanently delete product:', error);
-      toast.error(error.response?.data?.detail || 'Failed to permanently delete product');
+      toast.error(apiErrorText(error, 'Failed to permanently delete product'));
     } finally {
       setPermDeleting(false);
     }

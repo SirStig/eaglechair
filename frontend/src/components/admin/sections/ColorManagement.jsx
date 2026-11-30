@@ -17,6 +17,7 @@ import BulkActionBar from '../bulk/BulkActionBar';
 import { ACTIVE_ACTIONS, retiredBy } from '../bulk/bulkActions';
 import DeleteGate from '../DeleteGate';
 import { useUrlState } from '../../../hooks/useUrlState';
+import { apiErrorText } from '../formFeedback';
 
 const COLOR_CATEGORY_OPTIONS = [{ value: 'wood', label: 'Wood' }, { value: 'metal', label: 'Metal' }, { value: 'fabric', label: 'Fabric' }, { value: 'paint', label: 'Paint' }, { value: 'leather', label: 'Leather' }, { value: 'vinyl', label: 'Vinyl' }];
 
@@ -136,7 +137,7 @@ const ColorManagement = () => {
       await fetchCounts();
     } catch (error) {
       console.error('Failed to delete color:', error);
-      toast.error(error.response?.data?.detail || 'Failed to delete color');
+      toast.error(apiErrorText(error, 'Failed to delete color'));
     }
   };
 
@@ -148,7 +149,7 @@ const ColorManagement = () => {
       await fetchCounts();
     } catch (error) {
       console.error('Failed to restore color:', error);
-      toast.error(error.response?.data?.detail || 'Failed to restore color');
+      toast.error(apiErrorText(error, 'Failed to restore color'));
     }
   };
 
@@ -163,7 +164,7 @@ const ColorManagement = () => {
       await fetchCounts();
     } catch (error) {
       console.error('Failed to permanently delete color:', error);
-      toast.error(error.response?.data?.detail || 'Failed to permanently delete color');
+      toast.error(apiErrorText(error, 'Failed to permanently delete color'));
     } finally {
       setPermDeleting(false);
     }
@@ -183,7 +184,7 @@ const ColorManagement = () => {
         toast.success('Display order updated');
         fetchColors();
       } catch (err) {
-        toast.error(err.response?.data?.detail || 'Failed to update order');
+        toast.error(apiErrorText(err, 'Failed to update order'));
         throw err;
       }
     },

@@ -13,6 +13,7 @@ import BulkActionBar from '../bulk/BulkActionBar';
 import { ACTIVE_ACTIONS, retiredBy } from '../bulk/bulkActions';
 import { SelectAllCheckbox, RowCheckbox, SelectCell } from '../bulk/SelectCheckbox';
 import { openOnRowClick } from '../bulk/rowClick';
+import { apiErrorText, fieldErrorsFromApi, focusFirstInvalid, invalidInputClass, requiredErrors } from '../formFeedback';
 
 const EMPTY_FORM = {
   template_type: '',
@@ -26,12 +27,7 @@ const EMPTY_FORM = {
 
 const TEXTAREA_CLASS = 'w-full rounded-lg border border-dark-400 bg-dark-700 px-4 py-2.5 text-dark-50 placeholder-dark-200 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500';
 
-// apiClient rejects with { message, status, data }; FastAPI puts details in data.detail
-const errorMessage = (err, fallback) => {
-  const detail = err?.data?.detail;
-  if (typeof detail === 'string') return detail;
-  return err?.message || fallback;
-};
+const errorMessage = (err, fallback) => apiErrorText(err, fallback);
 
 const formatDate = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : null);
 
@@ -54,6 +50,8 @@ const EmailTemplateManagement = () => {
   const setParams = useSetUrlParams();
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const editorRef = useRef(null);
   const [saving, setSaving] = useState(false);
   const [pendingDeactivate, setPendingDeactivate] = useState(null);
   const [testTemplate, setTestTemplate] = useState(null);
@@ -87,7 +85,15 @@ const EmailTemplateManagement = () => {
   );
   const selection = useBulkSelection(sortedTemplates);
 
-  const setField = (key, value) => setFormData((prev) => ({ ...prev, [key]: value }));
+  const setField = (key, value) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    setFormData((prev) => ({ ...prev, [key]: value }));
+  };
 
   const openEditor = (template) => {
     if (template && template.id !== templateId) {
@@ -156,9 +162,17 @@ const EmailTemplateManagement = () => {
   };
 
   const handleSave = async () => {
-    const missing = ['template_type', 'name', 'subject', 'body'].filter((k) => !String(formData[k] || '').trim());
-    if (missing.length) {
-      setFormError('Type, name, subject and body are required.');
+    const errors = requiredErrors(formData, {
+      template_type: 'Template type',
+      name: 'Name',
+      subject: 'Subject',
+      body: 'Body',
+    });
+    if (Object.keys(errors).length) {
+      setFieldErrors(errors);
+      setFormError('Please fix the highlighted fields.');
+      toast.error('Please fix the highlighted fields.');
+      requestAnimationFrame(() => focusFirstInvalid(editorRef.current));
       return;
     }
     try {
@@ -177,7 +191,11 @@ const EmailTemplateManagement = () => {
       hideEditor();
       await loadTemplates();
     } catch (err) {
-      setFormError(errorMessage(err, 'Failed to save template'));
+      const text = errorMessage(err, 'Failed to save template');
+      setFormError(text);
+      toast.error(text);
+      setFieldErrors(fieldErrorsFromApi(err, ['template_type', 'name', 'subject', 'body']));
+      requestAnimationFrame(() => focusFirstInvalid(editorRef.current));
     } finally {
       setSaving(false);
     }
@@ -345,22 +363,26 @@ const EmailTemplateManagement = () => {
         title={selectedTemplate ? `Edit: ${selectedTemplate.name}` : 'New email template'}
         size="lg"
       >
-        <div className="space-y-4">
+        <div ref={editorRef} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
+              id="template_type"
               label="Template type"
               value={formData.template_type}
               onChange={(e) => setField('template_type', e.target.value)}
               placeholder="email_verification"
               disabled={!!selectedTemplate}
+              error={fieldErrors.template_type}
               helperText={selectedTemplate ? 'The system looks templates up by type, so it cannot be changed.' : 'Must match the type the system sends, e.g. quote_created.'}
               required
             />
             <Input
+              id="name"
               label="Name"
               value={formData.name}
               onChange={(e) => setField('name', e.target.value)}
               placeholder="Email verification"
+              error={fieldErrors.name}
               required
             />
           </div>
@@ -373,10 +395,12 @@ const EmailTemplateManagement = () => {
           />
 
           <Input
+            id="subject"
             label="Subject"
             value={formData.subject}
             onChange={(e) => setField('subject', e.target.value)}
             placeholder="Your quote {{ quote_number }} is ready"
+            error={fieldErrors.subject}
             required
           />
 
@@ -405,9 +429,11 @@ const EmailTemplateManagement = () => {
 
             {bodyView === 'code' ? (
               <textarea
-                id="email-template-body"
+                id="body"
                 ref={bodyRef}
-                className={`${TEXTAREA_CLASS} min-h-[18rem] resize-y font-mono text-sm leading-relaxed`}
+                aria-invalid={fieldErrors.body ? true : undefined}
+                aria-describedby={fieldErrors.body ? 'body-error' : undefined}
+                className={`${TEXTAREA_CLASS} ${invalidInputClass(!!fieldErrors.body)} min-h-[18rem] resize-y font-mono text-sm leading-relaxed`}
                 value={formData.body}
                 onChange={(e) => setField('body', e.target.value)}
                 placeholder={'<h1>Hello {{ company_name }}</h1>\n<p>…</p>\n{{ button(url, "View quote") }}'}
@@ -426,6 +452,7 @@ const EmailTemplateManagement = () => {
                 </p>
               </div>
             )}
+            {fieldErrors.body && <p id="body-error" className="mt-1.5 text-xs text-red-300" role="alert">{fieldErrors.body}</p>}
 
             <p className="mt-1.5 text-xs text-dark-200">
               Jinja2 syntax. Helpers: <code>button(url, text)</code>, <code>code(value)</code>, <code>image(url, alt)</code>.

@@ -15,6 +15,7 @@ import BulkActionBar from '../bulk/BulkActionBar';
 import { ACTIVE_ACTIONS, booleanAction, retiredBy } from '../bulk/bulkActions';
 import PdfPreviewButton from '../../ui/PdfPreviewButton';
 import DeleteGate from '../DeleteGate';
+import { apiErrorText } from '../formFeedback';
 
 const BULK_ACTIONS = [
   { label: 'Move to type', options: CATALOG_TYPE_OPTIONS, toChanges: (v) => ({ catalog_type: v }) },
@@ -106,7 +107,7 @@ const CatalogManagement = () => {
       await fetchCatalogs();
     } catch (error) {
       console.error('Failed to delete catalog:', error);
-      toast.error(error.response?.data?.detail || 'Failed to delete catalog');
+      toast.error(apiErrorText(error, 'Failed to delete catalog'));
     }
   };
 
@@ -129,7 +130,7 @@ const CatalogManagement = () => {
         toast.success('Display order updated');
         fetchCatalogs();
       } catch (err) {
-        toast.error(err.response?.data?.detail || 'Failed to update order');
+        toast.error(apiErrorText(err, 'Failed to update order'));
         throw err;
       }
     },

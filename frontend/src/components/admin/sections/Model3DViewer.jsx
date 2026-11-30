@@ -10,6 +10,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import { useUrlState } from '../../../hooks/useUrlState';
 import { listCatalogOptions, listMaterials, listModels, saveMaterialConfig } from '../../../services/models3dService';
 import { materialIndex } from '../models3d/materialKinds';
+import { apiErrorText } from '../formFeedback';
 
 const ModelWorkspace = lazy(() => import('../models3d/studio/ModelWorkspace'));
 const MaterialWorkspace = lazy(() => import('../models3d/studio/MaterialWorkspace'));
@@ -53,7 +54,7 @@ export default function Model3DViewer() {
       await saveMaterialConfig(next);
     } catch (err) {
       setLibrary((l) => ({ ...l, config: prev }));
-      toast.error(err?.message || 'Could not save the material library');
+      toast.error(apiErrorText(err, 'Could not save the material library'));
       throw err;
     }
   }, [library.config, toast]);

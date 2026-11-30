@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { X, Loader2, ChevronLeft, ChevronUp, Search, Trash2, Check } from 'lucide-react';
 import { useToast } from '../../../contexts/ToastContext';
+import { apiErrorText } from '../formFeedback';
 import { bulkEdit } from '../../../services/bulkService';
 import FloatingDock from './FloatingDock';
 import FitLabel from './FitLabel';
@@ -129,7 +130,7 @@ export default function BulkActionBar({
       selection.clear();
       await onDone?.();
     } catch (err) {
-      toast.error(err?.response?.data?.detail || err?.message || 'Bulk edit failed');
+      toast.error(apiErrorText(err, 'Bulk edit failed'));
     } finally {
       setBusy(false);
     }
@@ -161,7 +162,7 @@ export default function BulkActionBar({
       selection.clear();
       await onDone?.();
     } catch (err) {
-      toast.error(err?.response?.data?.detail || err?.message || 'Permanent delete failed');
+      toast.error(apiErrorText(err, 'Permanent delete failed'));
     } finally {
       setDeleting(false);
     }

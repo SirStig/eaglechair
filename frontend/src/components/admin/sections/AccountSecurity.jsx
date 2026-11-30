@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
@@ -18,6 +18,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import { useAuthStore } from '../../../store/authStore';
 import { useAdminPermissions } from '../../../hooks/useAdminPermissions';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
+import { apiErrorText, fieldErrorsFromApi, focusFirstInvalid, invalidInputClass } from '../formFeedback';
 
 const ROLE_LABELS = { viewer: 'Viewer', editor: 'Editor', admin: 'Admin', super_admin: 'Super Admin' };
 
@@ -117,15 +118,26 @@ function ProfilePanel({ user, permissions }) {
 }
 
 function ChangePasswordPanel({ toast, onChanged }) {
+  const formRef = useRef(null);
   const [form, setForm] = useState({ current: '', next: '', confirm: '' });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
 
   const rules = PASSWORD_RULES.map((rule) => ({ ...rule, ok: rule.test(form.next) }));
   const matches = form.next.length > 0 && form.next === form.confirm;
   const canSubmit = form.current && rules.every((r) => r.ok) && matches && !saving;
 
-  const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
+  const set = (field) => (e) => {
+    setError(null);
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+    setForm((f) => ({ ...f, [field]: e.target.value }));
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -141,7 +153,15 @@ function ChangePasswordPanel({ toast, onChanged }) {
       toast.success('Password changed. Your other devices have been signed out.');
       onChanged();
     } catch (err) {
-      setError(err.message || 'Could not change password');
+      const text = apiErrorText(err, 'Could not change password');
+      const mapped = fieldErrorsFromApi(err, ['current_password', 'new_password']);
+      const next = {};
+      if (mapped.current_password) next.current = mapped.current_password;
+      if (mapped.new_password) next.next = mapped.new_password;
+      setFieldErrors(next);
+      setError(text);
+      toast.error(text);
+      requestAnimationFrame(() => focusFirstInvalid(formRef.current));
     } finally {
       setSaving(false);
     }
@@ -149,21 +169,32 @@ function ChangePasswordPanel({ toast, onChanged }) {
 
   return (
     <Panel title="Change password" icon={KeyRound} description="You stay signed in here; every other device is signed out.">
-      <form onSubmit={submit} className="grid gap-4 lg:grid-cols-2">
+      <form ref={formRef} onSubmit={submit} className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-3">
           <label className="block text-sm">
             <span className="mb-1 block text-dark-100">Current password</span>
-            <input type="password" autoComplete="current-password" className={inputClass} value={form.current} onChange={set('current')} />
+            <input
+              id="current-password"
+              type="password"
+              autoComplete="current-password"
+              aria-invalid={fieldErrors.current ? true : undefined}
+              aria-describedby={fieldErrors.current ? 'current-password-error' : undefined}
+              className={`${inputClass} ${invalidInputClass(!!fieldErrors.current)}`}
+              value={form.current}
+              onChange={set('current')}
+            />
+            {fieldErrors.current && <p id="current-password-error" className="mt-1 text-xs text-red-300" role="alert">{fieldErrors.current}</p>}
           </label>
           <label className="block text-sm">
             <span className="mb-1 block text-dark-100">New password</span>
-            <input type="password" autoComplete="new-password" className={inputClass} value={form.next} onChange={set('next')} />
+            <input type="password" autoComplete="new-password" id="next" aria-invalid={fieldErrors.next ? true : undefined} aria-describedby={fieldErrors.next ? 'next-error' : undefined} className={`${inputClass} ${invalidInputClass(!!fieldErrors.next)}`} value={form.next} onChange={set('next')} />
+            {fieldErrors.next && <p id="next-error" className="mt-1 text-xs text-red-300" role="alert">{fieldErrors.next}</p>}
           </label>
           <label className="block text-sm">
             <span className="mb-1 block text-dark-100">Confirm new password</span>
             <input type="password" autoComplete="new-password" className={inputClass} value={form.confirm} onChange={set('confirm')} />
           </label>
-          {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
+          {error && <p id="current-password-error" className="text-sm text-red-300" role="alert">{error}</p>}
           <button
             type="submit"
             disabled={!canSubmit}
@@ -374,7 +405,7 @@ const AccountSecurity = () => {
       toast.success(`Signed out ${session.device}`);
       await loadSessions();
     } catch (err) {
-      toast.error(`Couldn't sign out that device: ${err.message}`);
+      toast.error(apiErrorText(err, "Couldn't sign out that device"));
     } finally {
       setBusyId(null);
     }
@@ -387,7 +418,7 @@ const AccountSecurity = () => {
       toast.success(result?.message || 'Signed out your other devices');
       await loadSessions();
     } catch (err) {
-      toast.error(`Couldn't sign out other devices: ${err.message}`);
+      toast.error(apiErrorText(err, "Couldn't sign out other devices"));
     } finally {
       setBusyId(null);
     }

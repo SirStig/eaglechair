@@ -17,6 +17,7 @@ import { SelectAllCheckbox, SelectCell } from '../bulk/SelectCheckbox';
 import { openOnRowClick } from '../bulk/rowClick';
 import DeleteGate from '../DeleteGate';
 import { useUrlState } from '../../../hooks/useUrlState';
+import { apiErrorText } from '../formFeedback';
 
 /**
  * Pricing Tier Management Component
@@ -84,7 +85,7 @@ const PricingTierManagement = () => {
       setTiers(response.items || []);
     } catch (error) {
       console.error('Failed to fetch pricing tiers:', error);
-      alert(error.response?.data?.detail || 'Failed to fetch pricing tiers');
+      alert(apiErrorText(error, 'Failed to fetch pricing tiers'));
     } finally {
       setLoading(false);
     }
@@ -127,7 +128,7 @@ const PricingTierManagement = () => {
       await fetchTiers();
     } catch (error) {
       console.error('Failed to delete pricing tier:', error);
-      toast.error(error.response?.data?.detail || 'Failed to delete pricing tier');
+      toast.error(apiErrorText(error, 'Failed to delete pricing tier'));
     }
   };
 

@@ -21,6 +21,7 @@ import { booleanAction, idAction, retiredBy } from '../bulk/bulkActions';
 import PdfPreviewButton from '../../ui/PdfPreviewButton';
 import DeleteGate from '../DeleteGate';
 import { useUrlState, useSetUrlParams } from '../../../hooks/useUrlState';
+import { apiErrorText } from '../formFeedback';
 
 /**
  * Product Family Management with Full CRUD
@@ -155,7 +156,7 @@ const FamilyManagement = () => {
       await fetchCounts();
     } catch (error) {
       console.error('Failed to delete family:', error);
-      toast.error(error.response?.data?.detail || 'Failed to delete family');
+      toast.error(apiErrorText(error, 'Failed to delete family'));
     }
   };
 
@@ -167,7 +168,7 @@ const FamilyManagement = () => {
       await fetchCounts();
     } catch (error) {
       console.error('Failed to restore family:', error);
-      toast.error(error.response?.data?.detail || 'Failed to restore family');
+      toast.error(apiErrorText(error, 'Failed to restore family'));
     }
   };
 
@@ -185,7 +186,7 @@ const FamilyManagement = () => {
       await fetchCounts();
     } catch (error) {
       console.error('Failed to permanently delete family:', error);
-      toast.error(error.response?.data?.detail || 'Failed to permanently delete family');
+      toast.error(apiErrorText(error, 'Failed to permanently delete family'));
     } finally {
       setPermDeleting(false);
     }
@@ -245,7 +246,7 @@ const FamilyManagement = () => {
         toast.success('Display order updated');
         fetchFamilies();
       } catch (err) {
-        toast.error(err.response?.data?.detail || 'Failed to update order');
+        toast.error(apiErrorText(err, 'Failed to update order'));
         throw err;
       }
     },

@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Card from '../../ui/Card';
 import Button from '../../ui/Button';
 import Input from '../../ui/Input';
 import apiClient from '../../../config/apiClient';
+import { useToast } from '../../../contexts/ToastContext';
 import {
   Save,
   Edit2,
@@ -27,8 +28,18 @@ import { formatPrice } from '../../../utils/apiHelpers';
 import ResponsiveImage from '../../ui/ResponsiveImage';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
 import DeleteGate from '../DeleteGate';
+import { FieldError } from '../formFeedback.jsx';
+import { apiErrorText, fieldErrorsFromApi, focusFirstInvalid, invalidInputClass } from '../formFeedback';
+
+const QUOTE_FIELDS = [
+  'status', 'quoted_price', 'quoted_lead_time', 'quote_valid_until', 'quote_notes', 'admin_notes',
+  'contact_name', 'contact_email', 'contact_phone',
+];
+const ITEM_FIELDS = ['product_id', 'quantity', 'unit_price', 'customization_cost', 'selected_finish_id', 'selected_upholstery_id', 'custom_options', 'item_notes'];
 
 const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
+  const toast = useToast();
+  const formRef = useRef(null);
   const [quote, setQuote] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -36,6 +47,8 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
   const [editingItemId, setEditingItemId] = useState(null);
   const [itemDraft, setItemDraft] = useState(null);
   const [addingItem, setAddingItem] = useState(false);
+  const [itemErrors, setItemErrors] = useState({});
+  const [fieldErrors, setFieldErrors] = useState({});
   const [formData, setFormData] = useState({});
   const [newItemData, setNewItemData] = useState({
     product_id: '',
@@ -141,6 +154,16 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
     }
   };
 
+  const setQuoteField = (name, value) => {
+    setFieldErrors((prev) => {
+      if (!prev[name]) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
   const handleSave = async () => {
     try {
       setSaving(true);
@@ -151,7 +174,10 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
       if (onUpdated) onUpdated();
     } catch (err) {
       console.error('Error saving quote:', err);
-      setError(err.response?.data?.message || 'Failed to save quote. Please try again.');
+      const text = apiErrorText(err, 'Failed to save quote.');
+      toast.error(text);
+      setFieldErrors(fieldErrorsFromApi(err, QUOTE_FIELDS));
+      requestAnimationFrame(() => focusFirstInvalid(formRef.current));
     } finally {
       setSaving(false);
     }
@@ -227,15 +253,23 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
       if (onUpdated) onUpdated();
     } catch (err) {
       console.error('Error updating item:', err);
-      setError(err.response?.data?.detail || 'Failed to update item. Please try again.');
+      const text = apiErrorText(err, 'Failed to update item.');
+      toast.error(text);
+      setItemErrors(fieldErrorsFromApi(err, ITEM_FIELDS));
     }
   };
 
   const handleAddItem = async () => {
     try {
       setError(null);
-      if (!newItemData.product_id || !newItemData.quantity || newItemData.unit_price === undefined) {
-        setError('Please fill in all required fields (product, quantity, unit price)');
+      const itemErrors = {};
+      if (!newItemData.product_id) itemErrors.product_id = 'Product is required.';
+      if (!newItemData.quantity) itemErrors.quantity = 'Quantity is required.';
+      if (newItemData.unit_price === undefined || newItemData.unit_price === '') itemErrors.unit_price = 'Unit price is required.';
+      setItemErrors(itemErrors);
+      if (Object.keys(itemErrors).length) {
+        toast.error('Please fix the highlighted fields.');
+        requestAnimationFrame(() => focusFirstInvalid(document));
         return;
       }
       // Prepare data - convert empty strings to null for optional fields
@@ -266,7 +300,10 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
       if (onUpdated) onUpdated();
     } catch (err) {
       console.error('Error adding item:', err);
-      setError(err.response?.data?.detail || 'Failed to add item. Please try again.');
+      const text = apiErrorText(err, 'Failed to add item.');
+      toast.error(text);
+      setItemErrors(fieldErrorsFromApi(err, ITEM_FIELDS));
+      requestAnimationFrame(() => focusFirstInvalid(document));
     }
   };
 
@@ -281,7 +318,7 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
       if (onUpdated) onUpdated();
     } catch (err) {
       console.error('Error deleting item:', err);
-      setError(err.response?.data?.detail || 'Failed to delete item. Please try again.');
+      setError(apiErrorText(err, 'Failed to delete item. Please try again.'));
     }
   };
 
@@ -387,7 +424,7 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
       )}
 
       {/* Quote Info */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div ref={formRef} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Main Details */}
         <div className="lg:col-span-2 space-y-6">
           {/* Status & Pricing */}
@@ -399,9 +436,12 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-2">Status</label>
                     <select
+                      id="status"
                       value={formData.status}
-                      onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                      className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:outline-none focus:ring-2 focus:ring-accent-500"
+                      aria-invalid={fieldErrors.status ? true : undefined}
+                      aria-describedby={fieldErrors.status ? 'status-error' : undefined}
+                      onChange={(e) => setQuoteField('status', e.target.value)}
+                      className={`w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:outline-none focus:ring-2 focus:ring-accent-500 ${invalidInputClass(!!fieldErrors.status)}`}
                     >
                       <option value="draft">Draft</option>
                       <option value="submitted">Submitted</option>
@@ -411,30 +451,37 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
                       <option value="declined">Declined</option>
                       <option value="expired">Expired</option>
                     </select>
+                    <FieldError id="status" error={fieldErrors.status} />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-2">Quoted Price (cents)</label>
                     <Input
+                      id="quoted_price"
                       type="number"
+                      error={fieldErrors.quoted_price}
                       value={formData.quoted_price || ''}
-                      onChange={(e) => setFormData({ ...formData, quoted_price: e.target.value ? parseInt(e.target.value) : null })}
+                      onChange={(e) => setQuoteField('quoted_price', e.target.value ? parseInt(e.target.value) : null)}
                       placeholder="0"
                     />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-2">Lead Time</label>
                     <Input
+                      id="quoted_lead_time"
+                      error={fieldErrors.quoted_lead_time}
                       value={formData.quoted_lead_time}
-                      onChange={(e) => setFormData({ ...formData, quoted_lead_time: e.target.value })}
+                      onChange={(e) => setQuoteField('quoted_lead_time', e.target.value)}
                       placeholder="e.g., 4-6 weeks"
                     />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-2">Valid Until</label>
                     <Input
+                      id="quote_valid_until"
                       type="date"
+                      error={fieldErrors.quote_valid_until}
                       value={formData.quote_valid_until || ''}
-                      onChange={(e) => setFormData({ ...formData, quote_valid_until: e.target.value })}
+                      onChange={(e) => setQuoteField('quote_valid_until', e.target.value)}
                     />
                   </div>
                 </>
@@ -470,22 +517,30 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-2">Quote Notes</label>
                     <textarea
+                      id="quote_notes"
                       value={formData.quote_notes}
-                      onChange={(e) => setFormData({ ...formData, quote_notes: e.target.value })}
+                      aria-invalid={fieldErrors.quote_notes ? true : undefined}
+                      aria-describedby={fieldErrors.quote_notes ? 'quote_notes-error' : undefined}
+                      onChange={(e) => setQuoteField('quote_notes', e.target.value)}
                       rows={4}
-                      className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:outline-none focus:ring-2 focus:ring-accent-500"
+                      className={`w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:outline-none focus:ring-2 focus:ring-accent-500 ${invalidInputClass(!!fieldErrors.quote_notes)}`}
                       placeholder="Notes visible to customer..."
                     />
+                    <FieldError id="quote_notes" error={fieldErrors.quote_notes} />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-2">Admin Notes</label>
                     <textarea
+                      id="admin_notes"
                       value={formData.admin_notes}
-                      onChange={(e) => setFormData({ ...formData, admin_notes: e.target.value })}
+                      aria-invalid={fieldErrors.admin_notes ? true : undefined}
+                      aria-describedby={fieldErrors.admin_notes ? 'admin_notes-error' : undefined}
+                      onChange={(e) => setQuoteField('admin_notes', e.target.value)}
                       rows={4}
-                      className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:outline-none focus:ring-2 focus:ring-accent-500"
+                      className={`w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:outline-none focus:ring-2 focus:ring-accent-500 ${invalidInputClass(!!fieldErrors.admin_notes)}`}
                       placeholder="Internal admin notes..."
                     />
+                    <FieldError id="admin_notes" error={fieldErrors.admin_notes} />
                   </div>
                 </>
               ) : (
@@ -529,18 +584,22 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
                 <h4 className="font-medium text-dark-50 mb-3">Add New Item</h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-sm font-medium text-dark-300 mb-1">Product *</label>
+                    <label className="block text-sm font-medium text-dark-300 mb-1" htmlFor="product_id">Product *</label>
                     <select
+                      id="product_id"
                       value={newItemData.product_id}
+                      aria-invalid={itemErrors.product_id ? true : undefined}
+                      aria-describedby={itemErrors.product_id ? 'product_id-error' : undefined}
                       onChange={(e) => {
                         const product = products.find(p => p.id === parseInt(e.target.value));
+                        setItemErrors((prev) => ({ ...prev, product_id: undefined }));
                         setNewItemData({
                           ...newItemData,
                           product_id: e.target.value,
                           unit_price: product?.base_price || 0,
                         });
                       }}
-                      className="w-full px-3 py-2 bg-dark-800 border border-dark-600 rounded-lg text-dark-50 focus:outline-none focus:ring-2 focus:ring-accent-500"
+                      className={`w-full px-3 py-2 bg-dark-800 border rounded-lg text-dark-50 focus:outline-none focus:ring-2 focus:ring-accent-500 ${itemErrors.product_id ? 'border-red-500' : 'border-dark-600'}`}
                     >
                       <option value="">Select product...</option>
                       {products.map((product) => (
@@ -549,23 +608,28 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
                         </option>
                       ))}
                     </select>
+                    {itemErrors.product_id && <p id="product_id-error" className="mt-1.5 text-xs text-red-300">{itemErrors.product_id}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-1">Quantity *</label>
                     <Input
+                      id="quantity"
                       type="number"
                       min="1"
+                      error={itemErrors.quantity}
                       value={newItemData.quantity}
-                      onChange={(e) => setNewItemData({ ...newItemData, quantity: parseInt(e.target.value) || 1 })}
+                      onChange={(e) => { setItemErrors((prev) => ({ ...prev, quantity: undefined })); setNewItemData({ ...newItemData, quantity: parseInt(e.target.value) || 1 }); }}
                     />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-1">Unit Price (cents) *</label>
                     <Input
+                      id="unit_price"
                       type="number"
                       min="0"
+                      error={itemErrors.unit_price}
                       value={newItemData.unit_price}
-                      onChange={(e) => setNewItemData({ ...newItemData, unit_price: parseInt(e.target.value) || 0 })}
+                      onChange={(e) => { setItemErrors((prev) => ({ ...prev, unit_price: undefined })); setNewItemData({ ...newItemData, unit_price: parseInt(e.target.value) || 0 }); }}
                     />
                   </div>
                   <div>
@@ -673,11 +737,14 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
                           <div>
                             <label className="block text-sm font-medium text-dark-300 mb-1">Quantity *</label>
                             <Input
+                              id="edit-quantity"
                               type="number"
                               min="1"
+                              error={itemErrors.quantity}
                               value={itemDraft.quantity || 1}
                               onChange={(e) => {
                                 const qty = parseInt(e.target.value) || 1;
+                                setItemErrors((prev) => ({ ...prev, quantity: undefined }));
                                 setItemDraft({ ...itemDraft, quantity: qty });
                               }}
                             />
@@ -685,11 +752,14 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
                           <div>
                             <label className="block text-sm font-medium text-dark-300 mb-1">Unit Price (cents) *</label>
                             <Input
+                              id="edit-unit-price"
                               type="number"
                               min="0"
+                              error={itemErrors.unit_price}
                               value={itemDraft.unit_price || 0}
                               onChange={(e) => {
                                 const price = parseInt(e.target.value) || 0;
+                                setItemErrors((prev) => ({ ...prev, unit_price: undefined }));
                                 setItemDraft({ ...itemDraft, unit_price: price });
                               }}
                             />
@@ -936,24 +1006,30 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-1">Contact Name</label>
                     <Input
+                      id="contact_name"
+                      error={fieldErrors.contact_name}
                       value={formData.contact_name || ''}
-                      onChange={(e) => setFormData({ ...formData, contact_name: e.target.value })}
+                      onChange={(e) => setQuoteField('contact_name', e.target.value)}
                     />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-1">Contact Email</label>
                     <Input
+                      id="contact_email"
                       type="email"
+                      error={fieldErrors.contact_email}
                       value={formData.contact_email || ''}
-                      onChange={(e) => setFormData({ ...formData, contact_email: e.target.value })}
+                      onChange={(e) => setQuoteField('contact_email', e.target.value)}
                     />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-dark-300 mb-1">Contact Phone</label>
                     <Input
+                      id="contact_phone"
                       type="tel"
+                      error={fieldErrors.contact_phone}
                       value={formData.contact_phone || ''}
-                      onChange={(e) => setFormData({ ...formData, contact_phone: e.target.value })}
+                      onChange={(e) => setQuoteField('contact_phone', e.target.value)}
                     />
                   </div>
                 </>

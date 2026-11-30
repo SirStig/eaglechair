@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KeyRound, Lock, Plus, ShieldCheck, ShieldOff, Unlock, UserCog, History } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Button from '../../ui/Button';
@@ -9,6 +9,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import { useAuthStore } from '../../../store/authStore';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
 import { useUrlState } from '../../../hooks/useUrlState';
+import { apiErrorText, fieldErrorsFromApi, focusFirstInvalid, invalidInputClass, requiredErrors } from '../formFeedback';
 
 const BASE = '/api/v1/admin/admins';
 
@@ -22,7 +23,7 @@ const ROLE_STYLES = {
 const INPUT =
   'w-full rounded-lg border border-dark-500 bg-dark-900 px-3.5 py-2.5 text-sm text-dark-50 placeholder-dark-300 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/50 disabled:opacity-50';
 
-const errorText = (err) => err?.data?.message || err?.data?.detail || err?.message || 'Something went wrong';
+const errorText = (err) => apiErrorText(err, 'Something went wrong');
 
 const fullName = (a) => `${a.first_name || ''} ${a.last_name || ''}`.trim() || a.username;
 
@@ -66,13 +67,16 @@ const EMPTY_FORM = {
  */
 function AdminEditor({ isOpen, admin, catalogue, isSelf, onClose, onSaved }) {
   const toast = useToast();
+  const formRef = useRef(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
 
   useEffect(() => {
     if (!isOpen) return;
     setError(null);
+    setFieldErrors({});
     setForm(
       admin
         ? {
@@ -99,7 +103,22 @@ function AdminEditor({ isOpen, admin, catalogue, isSelf, onClose, onSaved }) {
   const checked = isSuper ? roleDefaults : form.permissions ?? roleDefaults;
   const isCustom = !isSuper && form.permissions !== null && !sameSet(form.permissions, roleDefaults);
 
-  const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
+  const set = (field) => (e) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+    setForm((f) => ({ ...f, [field]: e.target.value }));
+  };
+  const control = (field) => ({
+    id: field,
+    'aria-invalid': fieldErrors[field] ? true : undefined,
+    'aria-describedby': fieldErrors[field] ? `${field}-error` : undefined,
+    className: `${INPUT} ${invalidInputClass(!!fieldErrors[field])}`,
+  });
+
 
   const togglePermission = (value) => {
     const next = checked.includes(value) ? checked.filter((v) => v !== value) : [...checked, value];
@@ -108,8 +127,22 @@ function AdminEditor({ isOpen, admin, catalogue, isSelf, onClose, onSaved }) {
 
   const save = async (e) => {
     e.preventDefault();
+    const errors = requiredErrors(form, {
+      first_name: 'First name',
+      last_name: 'Last name',
+      email: 'Email',
+      username: 'Username',
+    });
+    if (!admin && !String(form.password || '').trim()) errors.password = 'Password is required.';
+    if (Object.keys(errors).length) {
+      setFieldErrors(errors);
+      setError('Please fix the highlighted fields.');
+      requestAnimationFrame(() => focusFirstInvalid(formRef.current));
+      return;
+    }
     setSaving(true);
     setError(null);
+    setFieldErrors({});
     try {
       const body = {
         first_name: form.first_name.trim(),
@@ -134,7 +167,11 @@ function AdminEditor({ isOpen, admin, catalogue, isSelf, onClose, onSaved }) {
       onSaved(saved);
       onClose();
     } catch (err) {
-      setError(errorText(err));
+      const text = errorText(err);
+      setError(text);
+      toast.error(text);
+      setFieldErrors(fieldErrorsFromApi(err, ['first_name', 'last_name', 'email', 'username', 'phone', 'password', 'role']));
+      requestAnimationFrame(() => focusFirstInvalid(formRef.current));
     } finally {
       setSaving(false);
     }
@@ -142,19 +179,22 @@ function AdminEditor({ isOpen, admin, catalogue, isSelf, onClose, onSaved }) {
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={admin ? `Edit ${fullName(admin)}` : 'Add admin'} size="md">
-      <form onSubmit={save} className="space-y-5">
+      <form ref={formRef} noValidate onSubmit={save} className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-dark-100">First name</span>
-            <input required className={INPUT} value={form.first_name} onChange={set('first_name')} />
+            <input required {...control('first_name')} value={form.first_name} onChange={set('first_name')} />
+            {fieldErrors.first_name && <span id="first_name-error" className="mt-1 block text-xs text-red-300">{fieldErrors.first_name}</span>}
           </label>
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-dark-100">Last name</span>
-            <input required className={INPUT} value={form.last_name} onChange={set('last_name')} />
+            <input required {...control('last_name')} value={form.last_name} onChange={set('last_name')} />
+            {fieldErrors.last_name && <span id="last_name-error" className="mt-1 block text-xs text-red-300">{fieldErrors.last_name}</span>}
           </label>
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-dark-100">Email</span>
-            <input required type="email" className={INPUT} value={form.email} onChange={set('email')} />
+            <input required type="email" {...control('email')} value={form.email} onChange={set('email')} />
+            {fieldErrors.email && <span id="email-error" className="mt-1 block text-xs text-red-300">{fieldErrors.email}</span>}
           </label>
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-dark-100">Username</span>
@@ -163,14 +203,16 @@ function AdminEditor({ isOpen, admin, catalogue, isSelf, onClose, onSaved }) {
               minLength={3}
               pattern="[A-Za-z0-9._\-]+"
               title="Letters, numbers, dots, dashes and underscores"
-              className={INPUT}
+              {...control('username')}
               value={form.username}
               onChange={set('username')}
             />
+            {fieldErrors.username && <span id="username-error" className="mt-1 block text-xs text-red-300">{fieldErrors.username}</span>}
           </label>
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-dark-100">Phone <span className="text-dark-300">(optional)</span></span>
-            <input className={INPUT} value={form.phone} onChange={set('phone')} />
+            <input {...control('phone')} value={form.phone} onChange={set('phone')} />
+            {fieldErrors.phone && <span id="phone-error" className="mt-1 block text-xs text-red-300">{fieldErrors.phone}</span>}
           </label>
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-dark-100">Role</span>
@@ -193,10 +235,11 @@ function AdminEditor({ isOpen, admin, catalogue, isSelf, onClose, onSaved }) {
                 required
                 type="password"
                 autoComplete="new-password"
-                className={INPUT}
+                {...control('password')}
                 value={form.password}
                 onChange={set('password')}
               />
+              {fieldErrors.password && <span id="password-error" className="mt-1 block text-xs text-red-300">{fieldErrors.password}</span>}
               <span className="mt-1 block text-xs text-dark-200">
                 At least 8 characters with upper and lower case letters and a number. Share it with them securely.
               </span>
@@ -279,6 +322,7 @@ function AdminEditor({ isOpen, admin, catalogue, isSelf, onClose, onSaved }) {
 
 function PasswordModal({ admin, onClose }) {
   const toast = useToast();
+  const formRef = useRef(null);
   const [password, setPassword] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -290,6 +334,10 @@ function PasswordModal({ admin, onClose }) {
 
   const save = async (e) => {
     e.preventDefault();
+    if (!password.trim()) {
+      setError('Password is required.');
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -297,7 +345,11 @@ function PasswordModal({ admin, onClose }) {
       toast.success(res?.message || 'Password updated');
       onClose();
     } catch (err) {
-      setError(errorText(err));
+      const text = errorText(err);
+      const mapped = fieldErrorsFromApi(err, ['new_password', 'password']);
+      setError(mapped.new_password || mapped.password || text);
+      toast.error(text);
+      requestAnimationFrame(() => focusFirstInvalid(formRef.current));
     } finally {
       setSaving(false);
     }
@@ -305,18 +357,20 @@ function PasswordModal({ admin, onClose }) {
 
   return (
     <Modal isOpen={!!admin} onClose={onClose} title={admin ? `Set a new password for ${fullName(admin)}` : ''} size="sm">
-      <form onSubmit={save} className="space-y-4">
+      <form ref={formRef} noValidate onSubmit={save} className="space-y-4">
         <p className="text-sm text-dark-100">They'll be signed out everywhere and need this password to sign in again.</p>
         <input
-          required
+          id="new_password"
           type="password"
           autoComplete="new-password"
           placeholder="New password"
-          className={INPUT}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? 'new_password-error' : undefined}
+          className={`${INPUT} ${invalidInputClass(!!error)}`}
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          onChange={(e) => { setPassword(e.target.value); setError(null); }}
         />
-        {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+        {error && <p id="new_password-error" role="alert" className="text-xs text-red-300">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
           <Button type="submit" variant="primary" size="sm" disabled={saving || !password}>

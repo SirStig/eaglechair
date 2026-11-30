@@ -17,6 +17,7 @@ import BulkActionBar from '../bulk/BulkActionBar';
 import { retiredBy } from '../bulk/bulkActions';
 import { SelectAllCheckbox, SelectCell } from '../bulk/SelectCheckbox';
 import { openOnRowClick } from '../bulk/rowClick';
+import { apiErrorText, fieldErrorsFromApi, focusFirstInvalid } from '../formFeedback';
 
 const CompanyManagement = () => {
   const { refreshKeys } = useAdminRefresh();
@@ -144,6 +145,7 @@ const CompanyManagement = () => {
     }
     
     setInviteErrors(errors);
+    if (Object.keys(errors).length) requestAnimationFrame(() => focusFirstInvalid());
     return Object.keys(errors).length === 0;
   };
 
@@ -173,22 +175,16 @@ const CompanyManagement = () => {
     } catch (error) {
       console.error('Failed to send invitation:', error);
       
-      if (error.response?.status === 409) {
-        setInviteErrors({ 
-          email: 'A company with this email already exists' 
-        });
-      } else if (error.response?.status === 400) {
-        const detail = error.response?.data?.detail || '';
-        if (detail.toLowerCase().includes('email')) {
-          setInviteErrors({ email: detail });
-        } else {
-          setInviteErrors({ _general: detail || 'Invalid information provided' });
-        }
+      const detail = apiErrorText(error, 'Failed to send invitation. Please try again.');
+      if (error.status === 409) {
+        setInviteErrors({ email: detail || 'A company with this email already exists' });
+      } else if (error.status === 400 && detail.toLowerCase().includes('email')) {
+        setInviteErrors({ email: detail });
       } else {
-        setInviteErrors({ 
-          _general: error.response?.data?.detail || error.response?.data?.message || 'Failed to send invitation. Please try again.' 
-        });
+        const mapped = fieldErrorsFromApi(error, ['company_name', 'email']);
+        setInviteErrors(Object.keys(mapped).length ? mapped : { _general: detail });
       }
+      requestAnimationFrame(() => focusFirstInvalid());
     } finally {
       setInviteLoading(false);
     }
@@ -331,7 +327,7 @@ const CompanyManagement = () => {
                 label="Company Name *"
                 placeholder="Enter company name"
                 value={inviteFormData.company_name}
-                onChange={(e) => setInviteFormData({ ...inviteFormData, company_name: e.target.value })}
+                onChange={(e) => { setInviteErrors((prev) => ({ ...prev, company_name: undefined })); setInviteFormData({ ...inviteFormData, company_name: e.target.value }); }}
                 error={inviteErrors.company_name}
                 disabled={inviteLoading}
               />
@@ -341,7 +337,7 @@ const CompanyManagement = () => {
                 type="email"
                 placeholder="company@example.com"
                 value={inviteFormData.email}
-                onChange={(e) => setInviteFormData({ ...inviteFormData, email: e.target.value })}
+                onChange={(e) => { setInviteErrors((prev) => ({ ...prev, email: undefined })); setInviteFormData({ ...inviteFormData, email: e.target.value }); }}
                 error={inviteErrors.email}
                 disabled={inviteLoading}
               />

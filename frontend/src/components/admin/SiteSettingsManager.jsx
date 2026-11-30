@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Building2, Phone, MapPin, Clock, Share2, Search } from 'lucide-react';
 import Button from '../ui/Button';
 import Input from '../ui/Input';

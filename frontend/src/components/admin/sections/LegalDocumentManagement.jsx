@@ -15,6 +15,7 @@ import { ACTIVE_ACTIONS, retiredBy } from '../bulk/bulkActions';
 import { SelectAllCheckbox, SelectCell } from '../bulk/SelectCheckbox';
 import { openOnRowClick } from '../bulk/rowClick';
 import DeleteGate from '../DeleteGate';
+import { apiErrorText } from '../formFeedback';
 
 // Types with their own public page; every other published document is a
 // section of /general-information. Keep in sync with TermsOfServicePage /
@@ -197,7 +198,7 @@ const LegalDocumentManagement = () => {
       toast.success(`Deleted "${doc.title}"`);
       await fetchDocuments();
     } catch (err) {
-      toast.error(`Couldn't delete document: ${err.message}`);
+      toast.error(apiErrorText(err, "Couldn't delete document"));
     }
   };
 
@@ -208,7 +209,7 @@ const LegalDocumentManagement = () => {
       setDocuments((prev) => prev.map((d) => (d.id === doc.id ? { ...d, isActive: !doc.isActive } : d)));
       toast.success(doc.isActive ? `"${doc.title}" unpublished` : `"${doc.title}" published`);
     } catch (err) {
-      toast.error(`Couldn't update status: ${err.message}`);
+      toast.error(apiErrorText(err, "Couldn't update status"));
     } finally {
       setTogglingId(null);
     }

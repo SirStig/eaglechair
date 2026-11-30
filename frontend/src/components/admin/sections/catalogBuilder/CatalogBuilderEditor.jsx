@@ -21,6 +21,7 @@ import {
 import PagePreview from './PagePreview';
 import PageInspector from './PageInspector';
 import { AddPageDialog, FamilyPicker } from './Pickers';
+import { apiErrorText, fieldErrorsFromApi, invalidInputClass } from '../../formFeedback';
 import {
   DEFAULT_SETTINGS, PAGE_TYPES, duplicatePage, newPage, normalizePage, pageSummary, referencedIds,
 } from './pageModel';
@@ -107,6 +108,7 @@ const CatalogBuilderEditor = ({ project, onBack, onSaved }) => {
   const { document, set, undo, redo, canUndo, canRedo } = useHistory(initial);
 
   const [name, setName] = useState(project.name);
+  const [nameError, setNameError] = useState('');
   // Selected page (1-based ?page=) and inspector tab (?tab=) live in the URL
   const [pageParam, setPageParam] = useUrlState('page', 1);
   const [tab, setTabParam] = useUrlState('tab', 'page');
@@ -168,7 +170,9 @@ const CatalogBuilderEditor = ({ project, onBack, onSaved }) => {
         onSaved?.(saved);
       } catch (error) {
         setSaveState('error');
-        toast.error(error?.response?.data?.detail || 'Could not save the catalog');
+        const text = apiErrorText(error, 'Could not save the catalog');
+        setNameError(fieldErrorsFromApi(error, ['name', 'title', 'copyright']).name || '');
+        toast.error(text);
       }
     }, AUTOSAVE_MS);
     return () => clearTimeout(timer);
@@ -259,7 +263,7 @@ const CatalogBuilderEditor = ({ project, onBack, onSaved }) => {
       insertPages(pages.map(normalizePage));
       toast.success(`Added ${pages.length} page${pages.length === 1 ? '' : 's'}`);
     } catch (error) {
-      toast.error(error?.response?.data?.detail || 'Could not build the family pages');
+      toast.error(apiErrorText(error, 'Could not build the family pages'));
     }
   };
 
@@ -349,11 +353,15 @@ const CatalogBuilderEditor = ({ project, onBack, onSaved }) => {
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="ghost" onClick={onBack}><ArrowLeft className="w-4 h-4 mr-1" />Catalogs</Button>
         <input
-          className="flex-1 min-w-[12rem] bg-transparent text-xl font-bold text-dark-50 border-b border-transparent hover:border-dark-600 focus:border-primary-500 outline-none px-1"
+          id="name"
+          aria-invalid={nameError ? true : undefined}
+          aria-describedby={nameError ? 'catalog-name-error' : undefined}
+          className={`flex-1 min-w-[12rem] bg-transparent text-xl font-bold text-dark-50 border-b border-transparent hover:border-dark-600 focus:border-primary-500 outline-none px-1 ${invalidInputClass(!!nameError)}`}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => { setName(e.target.value); setNameError(''); }}
           aria-label="Catalog name"
         />
+        {nameError && <p id="catalog-name-error" className="w-full text-xs text-red-300" role="alert">{nameError}</p>}
         <span className={`text-xs ${saveState === 'error' ? 'text-red-400' : 'text-dark-400'}`}>{saveLabel}</span>
         <div className="flex items-center gap-1">
           <button type="button" onClick={undo} disabled={!canUndo} className="p-2 rounded text-dark-200 hover:bg-dark-700 disabled:opacity-30" title="Undo (Ctrl+Z)">

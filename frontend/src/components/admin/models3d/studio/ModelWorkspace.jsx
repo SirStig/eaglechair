@@ -27,6 +27,7 @@ import {
   Field, InfoRows, SearchInput, Section, Segmented, Slider, inputClass,
 } from './ui';
 import { formatBytes, formatCount } from './format';
+import { apiErrorText } from '../../formFeedback';
 
 const TABS = [
   { value: 'configure', label: 'Configure' },
@@ -190,7 +191,7 @@ export default function ModelWorkspace({ models, setModels, refreshModels, libra
       setModels((list) => list.map((m) => (m.id === updated.id ? updated : m)));
       if (!silent) toast.success('Thumbnail updated');
     } catch (err) {
-      if (!silent) toast.error(err?.message || 'Could not save the thumbnail');
+      if (!silent) toast.error(apiErrorText(err, 'Could not save the thumbnail'));
     }
   }, [model, setModels, toast]);
   useEffect(() => {
@@ -212,7 +213,7 @@ export default function ModelWorkspace({ models, setModels, refreshModels, libra
       const saved = created.optimized && created.optimized.before - created.optimized.after;
       toast.success(saved > 1024 * 100 ? `Model uploaded · textures optimised, ${formatBytes(saved)} smaller` : 'Model uploaded');
     } catch (err) {
-      toast.error(err?.message || 'Upload failed');
+      toast.error(apiErrorText(err, 'Upload failed'));
     } finally {
       setUploading(false);
     }
@@ -226,7 +227,7 @@ export default function ModelWorkspace({ models, setModels, refreshModels, libra
       await refreshModels();
       toast.success('Model deleted');
     } catch (err) {
-      toast.error(err?.message || 'Delete failed');
+      toast.error(apiErrorText(err, 'Delete failed'));
     }
   };
 
@@ -236,7 +237,7 @@ export default function ModelWorkspace({ models, setModels, refreshModels, libra
       setModels((list) => list.map((m) => (m.id === updated.id ? updated : m)));
       toast.success('Model settings saved');
     } catch (err) {
-      toast.error(err?.message || 'Save failed');
+      toast.error(apiErrorText(err, 'Save failed'));
     }
   };
 
@@ -581,7 +582,7 @@ function ModelInspector({ model, scene, onSaved, onThumbnail, onDelete }) {
     try {
       onSaved(await updateModel(model.id, { name: next }));
     } catch (err) {
-      toast.error(err?.message || 'Could not rename');
+      toast.error(apiErrorText(err, 'Could not rename'));
     }
     return undefined;
   };
@@ -662,7 +663,7 @@ function ProductLink({ model, onSaved }) {
       setQ('');
       toast.success(productId ? 'Linked to product' : 'Product link removed');
     } catch (err) {
-      toast.error(err?.message || 'Could not save');
+      toast.error(apiErrorText(err, 'Could not save'));
     }
   };
 

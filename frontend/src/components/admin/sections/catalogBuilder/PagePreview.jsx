@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, Minus, Move, Plus, RotateCcw } from 'lucide-react';
 import { pageSize, previewPayload } from './pageModel';
 import { getCachedPreview, loadPreview, prefetchPreviews, previewKey } from './previewCache';
+import { apiErrorText } from '../../formFeedback';
 
 // Debounce while typing / dragging; cached pages skip it and show at once
 const DEBOUNCE_MS = 250;
@@ -63,7 +64,7 @@ const PagePreview = ({ document, pageIndex, selectedItem, onSelectItem, getAdjus
           prefetchNeighbours();
         }
       } catch (err) {
-        if (current) setError(err?.response?.data?.detail || 'Preview failed');
+        if (current) setError(apiErrorText(err, 'Preview failed'));
       } finally {
         if (current) setLoading(false);
       }
