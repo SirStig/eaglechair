@@ -12,6 +12,7 @@ import SpecSymbols, { SpecIcon } from './SpecSymbols';
 import useSpecProfile from '../../hooks/useSpecProfile';
 import { getSpecItems, getFeatureSymbol } from '../../utils/specSymbols';
 import productService from '../../services/productService';
+import { barstoolCustomizeUrl } from '../../services/barstoolService';
 import logger from '../../utils/logger';
 
 const CONTEXT = 'QuickViewModal';
@@ -132,6 +133,15 @@ const QuickViewModal = ({ product, isOpen, onClose }) => {
     ? !variationHasOwnImage(selectedVariation)
     : Boolean(product.variation_id && !product.variation_has_own_image);
   const productUrl = buildProductUrl(product);
+  const optionKey = (opt) => (opt && typeof opt === 'object' ? (opt.id ?? opt.name) : opt) ?? undefined;
+  const changeBaseUrl = product.can_customize_base
+    ? barstoolCustomizeUrl(product, {
+      variationId: selectedVariation?.id,
+      finishId: optionKey(selectedFinish),
+      colorId: optionKey(selectedColor),
+      upholsteryId: optionKey(selectedUpholstery),
+    })
+    : null;
 
   const modelLabel = [product.model_number, product.model_suffix].filter(Boolean).join(' ');
   const variationDetails = selectedVariation
@@ -329,7 +339,7 @@ const QuickViewModal = ({ product, isOpen, onClose }) => {
 
           {/* Footer: always visible */}
           <div className="shrink-0 border-t border-cream-200 bg-white px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-3">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <div className="flex shrink-0 items-center rounded-lg border border-cream-300" role="group" aria-label="Quantity">
                 <button
                   onClick={() => setQuantity(Math.max(1, quantity - 1))}
@@ -360,6 +370,15 @@ const QuickViewModal = ({ product, isOpen, onClose }) => {
                 </svg>
                 Add {quantity} to Cart
               </Button>
+              {changeBaseUrl && (
+                <Link
+                  to={changeBaseUrl}
+                  onClick={onClose}
+                  className="inline-flex h-11 w-full items-center justify-center rounded-md border-2 border-primary-500 px-4 text-sm font-medium text-primary-600 transition-colors hover:bg-primary-500/10 sm:w-auto sm:text-base"
+                >
+                  Change the base
+                </Link>
+              )}
             </div>
             <Link
               to={productUrl}

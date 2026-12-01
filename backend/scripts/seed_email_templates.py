@@ -217,6 +217,7 @@ REQUIRED_TEMPLATES = {
             <td style="padding: 12px; border-bottom: 1px solid #e8e6e3;">
                 <strong>{{ item.product_name }}</strong><br>
                 <span style="color: #8a8a8a; font-size: 14px;">{{ item.product_model_number }}</span>
+                {% if item.barstool_base_name %}<br><span style="color: #8a8a8a; font-size: 14px;">Base: {{ item.barstool_base_name }}</span>{% endif %}
             </td>
             <td style="padding: 12px; text-align: right; border-bottom: 1px solid #e8e6e3;">{{ item.quantity }}</td>
             <td style="padding: 12px; text-align: right; border-bottom: 1px solid #e8e6e3;">${{ "%.2f"|format(item.unit_price / 100) }}</td>

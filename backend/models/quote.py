@@ -173,6 +173,11 @@ class QuoteItem(Base):
     # Customization Options
     selected_finish_id = Column(Integer, ForeignKey("finishes.id"), nullable=True)
     selected_upholstery_id = Column(Integer, ForeignKey("upholsteries.id"), nullable=True)
+    selected_barstool_base_id = Column(
+        Integer, ForeignKey("barstool_bases.id", ondelete="SET NULL"), nullable=True
+    )
+    # Snapshot so renaming or deleting a base doesn't rewrite old quotes
+    barstool_base_name = Column(String(255), nullable=True)
     
     # Custom options (stored as JSON)
     # e.g., {"seat_color": "Red", "logo_embroidery": "Company Logo"}
@@ -252,6 +257,10 @@ class CartItem(Base):
     # Customization Options
     selected_finish_id = Column(Integer, ForeignKey("finishes.id"), nullable=True)
     selected_upholstery_id = Column(Integer, ForeignKey("upholsteries.id"), nullable=True)
+    selected_barstool_base_id = Column(
+        Integer, ForeignKey("barstool_bases.id", ondelete="SET NULL"), nullable=True
+    )
+    barstool_base_name = Column(String(255), nullable=True)
     
     # Custom options (stored as JSON)
     custom_options = Column(JSON, nullable=True)

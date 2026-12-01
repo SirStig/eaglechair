@@ -100,6 +100,7 @@ async def add_to_cart(
             selected_upholstery_id=item_data.selected_upholstery_id,
             custom_notes=item_data.item_notes,
             configuration=item_data.custom_options,
+            selected_barstool_base_id=item_data.selected_barstool_base_id,
         )
 
         # Manually construct response dict to avoid serialization issues
@@ -113,6 +114,8 @@ async def add_to_cart(
             "line_total": cart_item.line_total,
             "selected_finish_id": cart_item.selected_finish_id,
             "selected_upholstery_id": cart_item.selected_upholstery_id,
+            "selected_barstool_base_id": cart_item.selected_barstool_base_id,
+            "barstool_base_name": cart_item.barstool_base_name,
             "custom_options": cart_item.custom_options,
             "item_notes": cart_item.item_notes,
             "added_at": cart_item.added_at.isoformat() if cart_item.added_at else None,
@@ -192,6 +195,8 @@ async def update_cart_item(
             "line_total": cart_item.line_total,
             "selected_finish_id": cart_item.selected_finish_id,
             "selected_upholstery_id": cart_item.selected_upholstery_id,
+            "selected_barstool_base_id": cart_item.selected_barstool_base_id,
+            "barstool_base_name": cart_item.barstool_base_name,
             "custom_options": cart_item.custom_options,
             "item_notes": cart_item.item_notes,
             "added_at": cart_item.added_at.isoformat() if cart_item.added_at else None,
@@ -320,6 +325,7 @@ async def merge_guest_cart(
             "quantity": item.quantity,
             "selected_finish_id": item.selected_finish_id,
             "selected_upholstery_id": item.selected_upholstery_id,
+            "selected_barstool_base_id": item.selected_barstool_base_id,
             "custom_options": item.custom_options,
             "item_notes": item.item_notes,
         }

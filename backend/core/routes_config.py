@@ -122,6 +122,7 @@ class RouteConfig:
         "/api/v1/finishes/",
         "/api/v1/upholsteries/",
         "/api/v1/colors/",
+        "/api/v1/barstools/",
         
         # Content routes with path parameters (traditional content)
         "/api/v1/content/faq/",

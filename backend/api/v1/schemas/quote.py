@@ -152,6 +152,7 @@ class QuoteItemBase(BaseModel):
     quantity: int = Field(..., gt=0)
     selected_finish_id: Optional[int] = None
     selected_upholstery_id: Optional[int] = None
+    selected_barstool_base_id: Optional[int] = None
     custom_options: Optional[dict] = None
     item_notes: Optional[str] = None
 
@@ -196,6 +197,7 @@ class QuoteItemResponse(QuoteItemBase):
     unit_price: int
     customization_cost: int
     line_total: int
+    barstool_base_name: Optional[str] = None
     allocations: list[QuoteItemAllocationResponse] = []
 
     class Config:
@@ -350,6 +352,7 @@ class CartItemBase(BaseModel):
     quantity: int = Field(..., gt=0)
     selected_finish_id: Optional[int] = None
     selected_upholstery_id: Optional[int] = None
+    selected_barstool_base_id: Optional[int] = None
     custom_options: Optional[dict] = None
     item_notes: Optional[str] = None
 
@@ -375,6 +378,7 @@ class CartItemResponse(CartItemBase):
     unit_price: int
     customization_cost: int
     line_total: int
+    barstool_base_name: Optional[str] = None
     added_at: Optional[str]
     updated_at: Optional[str]
     product: Optional[CartItemProductInfo] = None  # Full product details
@@ -445,6 +449,7 @@ class GuestQuoteItemInput(BaseModel):
     quantity: int = Field(..., gt=0)
     selected_finish_id: Optional[int] = None
     selected_upholstery_id: Optional[int] = None
+    selected_barstool_base_id: Optional[int] = None
     item_notes: Optional[str] = None
     custom_options: Optional[dict] = None
 

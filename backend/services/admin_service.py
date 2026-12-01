@@ -1158,6 +1158,7 @@ class AdminService:
                             {
                                 "product_name": item.product_name,
                                 "product_model_number": item.product_model_number,
+                                "barstool_base_name": item.barstool_base_name,
                                 "quantity": item.quantity,
                                 "unit_price": item.unit_price,
                                 "line_total": item.line_total,

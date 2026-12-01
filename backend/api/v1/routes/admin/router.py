@@ -11,6 +11,7 @@ from backend.api.v1.routes.admin import (
     admins,
     ai_chat,
     audit_log,
+    barstools,
     bulk,
     bulk_delete,
     catalog,
@@ -75,6 +76,7 @@ router.include_router(quotes.router, prefix="/quotes", tags=["Admin - Quotes"])
 router.include_router(upholsteries.router, prefix="/upholsteries", tags=["Admin - Upholsteries"])
 router.include_router(subcategories.router, prefix="/subcategories", tags=["Admin - Subcategories"])
 router.include_router(families.router, prefix="/families", tags=["Admin - Families"])
+router.include_router(barstools.router, prefix="/barstools", tags=["Admin - Barstools"])
 router.include_router(finishes.router, prefix="/finishes", tags=["Admin - Finishes"])
 router.include_router(colors.router, prefix="/colors", tags=["Admin - Colors"])
 router.include_router(dashboard.router, prefix="/dashboard", tags=["Admin - Dashboard"])

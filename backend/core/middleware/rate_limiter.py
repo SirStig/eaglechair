@@ -36,6 +36,7 @@ class RateLimitConfig:
         "/api/v1/finishes": (150, 60),
         "/api/v1/upholsteries": (150, 60),
         "/api/v1/colors": (150, 60),
+        "/api/v1/barstools": (150, 60),
         "/api/v1/faqs": (100, 60),
         "/api/v1/catalogs": (50, 60),
         "/api/v1/installations": (100, 60),

@@ -20,6 +20,7 @@ import ProductCatalog from '../../components/admin/sections/ProductCatalog';
 import ProductEditor from '../../components/admin/sections/ProductEditor';
 import CategoryManagement from '../../components/admin/sections/CategoryManagement';
 import FamilyManagement from '../../components/admin/sections/FamilyManagement';
+import BarstoolManagement from '../../components/admin/sections/barstools/BarstoolManagement';
 import ColorManagement from '../../components/admin/sections/ColorManagement';
 import FinishManagement from '../../components/admin/sections/FinishManagement';
 import UpholsteryManagement from '../../components/admin/sections/UpholsteryManagement';
@@ -231,6 +232,8 @@ const NewAdminDashboardInner = () => {
         return <CategoryManagement />;
       case 'families':
         return <FamilyManagement />;
+      case 'barstools':
+        return <BarstoolManagement />;
       case 'colors':
         return <ColorManagement />;
       case 'finishes':

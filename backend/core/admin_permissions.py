@@ -138,6 +138,7 @@ _SECTION_AREAS = {
     "categories": Permission.EDIT_CATALOG,
     "subcategories": Permission.EDIT_CATALOG,
     "families": Permission.EDIT_CATALOG,
+    "barstools": Permission.EDIT_CATALOG,
     "finishes": Permission.EDIT_CATALOG,
     "colors": Permission.EDIT_CATALOG,
     "upholsteries": Permission.EDIT_CATALOG,

@@ -594,6 +594,8 @@ class ChairResponse(ChairBase, TimestampSchema):
     customizations: Optional[dict] = (
         None  # {finishes: [names], colors: [names], fabrics: [names]}
     )
+    # Product is an active barstool top whose base can be changed
+    can_customize_base: bool = False
 
     model_config = {"from_attributes": True}
 

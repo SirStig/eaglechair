@@ -4,6 +4,7 @@ import Tag from './Tag';
 import VariationImageDisclaimer from './VariationImageDisclaimer';
 import { ArrowRight, Eye } from 'lucide-react';
 import { getProductHoverImages, buildProductUrl } from '../../utils/apiHelpers';
+import { barstoolCustomizeUrl } from '../../services/barstoolService';
 import SwatchImage from './SwatchImage';
 import ResponsiveImage from './ResponsiveImage';
 import { markMainLoading, markMainSettled, whenMainImagesIdle } from '../../utils/hoverImagePreload';
@@ -278,6 +279,14 @@ const ProductCard = ({ product, onQuickView, darkMode = false, compact = false, 
               View details
               <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
             </Link>
+            {product.can_customize_base && (
+              <Link
+                to={barstoolCustomizeUrl(product, { variationId: product.variation_id })}
+                className={`relative z-10 ml-auto text-xs sm:text-sm font-medium underline-offset-2 hover:underline ${textLink}`}
+              >
+                Change the base
+              </Link>
+            )}
             {onQuickView && (
               <button
                 type="button"

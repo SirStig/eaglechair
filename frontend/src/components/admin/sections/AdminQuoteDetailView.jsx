@@ -916,7 +916,7 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
                               )}
 
                               {/* Finish & Upholstery */}
-                              {(item.selected_finish_id || item.selected_upholstery_id) && (
+                              {(item.selected_finish_id || item.selected_upholstery_id || item.barstool_base_name) && (
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3 pt-3 border-t border-dark-600">
                                   {item.selected_finish_id && (
                                     <div>
@@ -931,6 +931,15 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
                                       <span className="text-dark-400 block text-xs mb-1">Selected Upholstery</span>
                                       <span className="text-dark-200 text-sm">
                                         {upholsteries.find(u => u.id === item.selected_upholstery_id)?.name || `ID: ${item.selected_upholstery_id}`}
+                                      </span>
+                                    </div>
+                                  )}
+                                  {item.barstool_base_name && (
+                                    <div>
+                                      <span className="text-dark-400 block text-xs mb-1">Barstool Base</span>
+                                      <span className="text-dark-200 text-sm">
+                                        {item.barstool_base_name}
+                                        {item.customization_cost ? ` (+${formatCurrency(item.customization_cost)} in customization cost)` : ''}
                                       </span>
                                     </div>
                                   )}

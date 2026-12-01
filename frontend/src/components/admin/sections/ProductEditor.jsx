@@ -21,7 +21,10 @@ import {
   TrendingUp,
   Package,
   BarChart3,
+  Puzzle,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { barstoolAdminService } from '../../../services/barstoolService';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
 import ImagePickerField from '../media/ImagePickerField';
 import ImageListField from '../media/ImageListField';
@@ -128,6 +131,15 @@ const ProductEditor = ({ product, onBack }) => {
       setUrlParams({ etab: null, vq: null, variation: null });
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [barstoolTopId, setBarstoolTopId] = useState(null);
+  useEffect(() => {
+    if (!product?.id || product._isNew) return undefined;
+    let cancelled = false;
+    barstoolAdminService.getTopForProduct(product.id)
+      .then((top) => { if (!cancelled) setBarstoolTopId(top?.id ?? null); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [product?.id, product?._isNew]);
   const [formData, setFormData] = useState({
     name: '',
     model_number: '',
@@ -1953,6 +1965,15 @@ const ProductEditor = ({ product, onBack }) => {
         backLabel="Back to Product Catalog"
         actions={
           <>
+            {barstoolTopId && (
+              <Link
+                to={`/admin/barstools?top=${barstoolTopId}`}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-sm text-dark-100 transition-colors hover:bg-dark-700 hover:text-dark-50"
+                title="Bases customers can pair with this barstool"
+              >
+                <Puzzle className="h-4 w-4" aria-hidden="true" /> Base options
+              </Link>
+            )}
             {!product?._isNew && <RecordHistoryLink resourceType="products" resourceId={product?.id} />}
             <Button variant="outline" onClick={onBack} disabled={saving}>
               Cancel

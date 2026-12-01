@@ -20,6 +20,7 @@ from backend.core.exceptions import (
     ValidationError,
 )
 from backend.models.chair import Chair
+from backend.services.barstool_service import BarstoolService
 from backend.models.company import Company, CompanyShippingAddress
 from backend.models.quote import (
     Cart,
@@ -212,7 +213,8 @@ class QuoteService:
         selected_finish_id: Optional[int] = None,
         selected_upholstery_id: Optional[int] = None,
         custom_notes: Optional[str] = None,
-        configuration: Optional[Dict[str, Any]] = None
+        configuration: Optional[Dict[str, Any]] = None,
+        selected_barstool_base_id: Optional[int] = None,
     ) -> CartItem:
         """
         Add item to cart
@@ -226,6 +228,7 @@ class QuoteService:
             selected_upholstery_id: Optional upholstery selection
             custom_notes: Optional custom notes
             configuration: Optional configuration details
+            selected_barstool_base_id: Optional barstool base; must fit this product
             
         Returns:
             Created cart item
@@ -255,18 +258,22 @@ class QuoteService:
             raise ValidationError(
                 f"Minimum order quantity for this product is {product.minimum_order_quantity}"
             )
+
+        barstool_base = await BarstoolService.resolve_base(db, product_id, selected_barstool_base_id)
+        customization_cost = barstool_base.price_adjustment if barstool_base else 0
         
         # Get or create cart
         cart = await QuoteService.get_or_create_cart(db, company_id)
         
-        # Check if item already exists in cart
+        # Same product with the same options (base included) is one line
         result = await db.execute(
             select(CartItem).where(
                 and_(
                     CartItem.cart_id == cart.id,
                     CartItem.product_id == product_id,
                     CartItem.selected_finish_id == selected_finish_id,
-                    CartItem.selected_upholstery_id == selected_upholstery_id
+                    CartItem.selected_upholstery_id == selected_upholstery_id,
+                    CartItem.selected_barstool_base_id == selected_barstool_base_id,
                 )
             )
         )
@@ -275,6 +282,8 @@ class QuoteService:
         if existing_item:
             # Update existing item
             existing_item.quantity += quantity
+            existing_item.customization_cost = customization_cost
+            existing_item.barstool_base_name = barstool_base.name if barstool_base else None
             if custom_notes:
                 existing_item.item_notes = custom_notes  # Model uses item_notes
             if configuration:
@@ -340,7 +349,6 @@ class QuoteService:
                 )
                 unit_price = base_price + tier_adjustment
             
-            customization_cost = 0  # TODO: Calculate based on selected options
             line_total = quantity * (unit_price + customization_cost)
             
             # Create new cart item
@@ -353,6 +361,8 @@ class QuoteService:
                 line_total=line_total,
                 selected_finish_id=selected_finish_id,
                 selected_upholstery_id=selected_upholstery_id,
+                selected_barstool_base_id=barstool_base.id if barstool_base else None,
+                barstool_base_name=barstool_base.name if barstool_base else None,
                 item_notes=custom_notes,  # Model uses item_notes, not custom_notes
                 custom_options=configuration  # Model uses custom_options, not configuration
             )
@@ -603,6 +613,11 @@ class QuoteService:
                 selected_upholstery_id = item_data.selected_upholstery_id if hasattr(item_data, 'selected_upholstery_id') else item_data.get('selected_upholstery_id')
                 custom_notes = item_data.item_notes if hasattr(item_data, 'item_notes') else item_data.get('item_notes')
                 configuration = item_data.custom_options if hasattr(item_data, 'custom_options') else item_data.get('custom_options')
+                barstool_base_id = (
+                    item_data.selected_barstool_base_id
+                    if hasattr(item_data, 'selected_barstool_base_id')
+                    else item_data.get('selected_barstool_base_id')
+                )
                 
                 await QuoteService.add_to_cart(
                     db=db,
@@ -612,7 +627,8 @@ class QuoteService:
                     selected_finish_id=selected_finish_id,
                     selected_upholstery_id=selected_upholstery_id,
                     custom_notes=custom_notes,
-                    configuration=configuration
+                    configuration=configuration,
+                    selected_barstool_base_id=barstool_base_id,
                 )
             except Exception as e:
                 logger.error(f"Error merging guest item {item_data.get('product_id') if isinstance(item_data, dict) else getattr(item_data, 'product_id', 'unknown')}: {e}")
@@ -766,6 +782,8 @@ class QuoteService:
                 line_total=line_total,
                 selected_finish_id=cart_item.selected_finish_id,
                 selected_upholstery_id=cart_item.selected_upholstery_id,
+                selected_barstool_base_id=cart_item.selected_barstool_base_id,
+                barstool_base_name=cart_item.barstool_base_name,
                 item_notes=cart_item.item_notes,
                 custom_options=cart_item.custom_options,
             )
@@ -892,8 +910,11 @@ class QuoteService:
             if not product.is_active:
                 raise ValidationError(f"Product {product.name} is no longer available")
 
+            barstool_base = await BarstoolService.resolve_base(
+                db, product.id, item_data.get("selected_barstool_base_id")
+            )
             base_price = product.base_price or 0
-            customization_cost = 0
+            customization_cost = barstool_base.price_adjustment if barstool_base else 0
             unit_price = base_price
             line_total = quantity * (unit_price + customization_cost)
             subtotal += line_total
@@ -909,6 +930,8 @@ class QuoteService:
                 line_total=line_total,
                 selected_finish_id=item_data.get("selected_finish_id"),
                 selected_upholstery_id=item_data.get("selected_upholstery_id"),
+                selected_barstool_base_id=barstool_base.id if barstool_base else None,
+                barstool_base_name=barstool_base.name if barstool_base else None,
                 item_notes=item_data.get("item_notes"),
                 custom_options=item_data.get("custom_options"),
             )

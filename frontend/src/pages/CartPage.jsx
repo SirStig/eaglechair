@@ -8,6 +8,9 @@ import Card from '../components/ui/Card';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
 import { useCartStore } from '../store/cartStore';
 import { getProductImage, buildProductUrl } from '../utils/apiHelpers';
+import { lineBarstoolBase } from '../utils/barstoolBase';
+
+const HIDDEN_OPTION_KEYS = new Set(['custom_notes', 'item_notes', 'barstool_base']);
 
 const CartPage = () => {
   const [brokenImageKeys, setBrokenImageKeys] = useState(() => new Set());
@@ -96,6 +99,7 @@ const CartPage = () => {
                 const productCategory = typeof product.category === 'object' && product.category
                   ? (product.category.name || product.category.slug || '')
                   : (product.category || '');
+                const barstoolBase = lineBarstoolBase(item);
                 const productSubcategory = typeof product.subcategory === 'object' && product.subcategory
                   ? (product.subcategory.name || product.subcategory.slug || '')
                   : (product.subcategory || '');
@@ -170,12 +174,12 @@ const CartPage = () => {
                           )}
 
                           {/* Customizations */}
-                          {item.customizations && Object.keys(item.customizations).filter(key => key !== 'custom_notes' && key !== 'item_notes' && item.customizations[key]).length > 0 && (
+                          {(barstoolBase || (item.customizations && Object.keys(item.customizations).filter(key => !HIDDEN_OPTION_KEYS.has(key) && item.customizations[key]).length > 0)) && (
                             <div className="mb-4">
                               <p className="text-xs font-semibold text-slate-700 mb-2 uppercase tracking-wide">Selected Options</p>
                               <div className="flex flex-wrap gap-2">
-                                {Object.entries(item.customizations).map(([key, value]) => {
-                                  if (key === 'custom_notes' || key === 'item_notes' || !value) return null;
+                                {Object.entries(item.customizations || {}).map(([key, value]) => {
+                                  if (HIDDEN_OPTION_KEYS.has(key) || !value) return null;
                                   const displayValue = typeof value === 'object'
                                     ? (value.name || value.slug || value.sku || value.label || '')
                                     : String(value);
@@ -186,6 +190,11 @@ const CartPage = () => {
                                     </div>
                                   );
                                 })}
+                                {barstoolBase && (
+                                  <div className="bg-primary-50 border border-primary-200 text-primary-700 px-3 py-1.5 rounded-md text-sm font-medium">
+                                    Base: <span className="font-semibold">{barstoolBase.name}</span>
+                                  </div>
+                                )}
                               </div>
                             </div>
                           )}

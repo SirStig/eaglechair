@@ -4,7 +4,20 @@ EagleChair Product Models
 Comprehensive models for chairs, booths, tables with categories, finishes, materials, etc.
 """
 
-from sqlalchemy import JSON, Boolean, Column, Float, ForeignKey, Index, Integer, String, Table, Text, true
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Column,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Table,
+    Text,
+    UniqueConstraint,
+    true,
+)
 from sqlalchemy.orm import relationship, validates
 
 from backend.database.base import Base
@@ -852,3 +865,84 @@ class ProductTagAssociation(Base):
             return f"<ProductTagAssociation(product_id={prod_id}, tag_id={tag_id})>"
         except:
             return f"<ProductTagAssociation at {hex(id(self))}>"
+
+
+class BarstoolBase(Base):
+    """
+    Interchangeable barstool base (the bottom of the stool). Shared across
+    tops: a base is created once and linked to every top it fits.
+    """
+
+    __tablename__ = "barstool_bases"
+    __table_args__ = (
+        Index("ix_barstool_bases_is_active_display_order", "is_active", "display_order"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(255), nullable=False)
+    slug = Column(String(255), unique=True, index=True, nullable=False)
+    description = Column(Text, nullable=True)
+    price_adjustment = Column(Integer, default=0, nullable=False)  # In cents
+    photo_url = Column(String(500), nullable=True)
+    # Transparent PNG, stacked under a top cutout on the customize page
+    cutout_url = Column(String(500), nullable=True)
+    # Vertical offset of the cutout, percent of stage height
+    nudge_y = Column(Integer, default=0, nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)
+    display_order = Column(Integer, default=0, nullable=False)
+
+    def __repr__(self) -> str:
+        return f"<BarstoolBase(id={getattr(self, 'id', None)}, name={getattr(self, 'name', None)})>"
+
+
+class BarstoolTop(Base):
+    """
+    Marks a catalog product as a barstool top whose base can be changed.
+    The product itself is unchanged; deleting this row turns customization off.
+    """
+
+    __tablename__ = "barstool_tops"
+
+    id = Column(Integer, primary_key=True, index=True)
+    product_id = Column(
+        Integer, ForeignKey("chairs.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    product = relationship("Chair")
+    cutout_url = Column(String(500), nullable=True)
+    nudge_y = Column(Integer, default=0, nullable=False)
+    default_base_id = Column(
+        Integer, ForeignKey("barstool_bases.id", ondelete="SET NULL"), nullable=True
+    )
+    default_base = relationship("BarstoolBase", foreign_keys=[default_base_id])
+    is_active = Column(Boolean, default=True, nullable=False)
+    display_order = Column(Integer, default=0, nullable=False)
+
+    base_links = relationship(
+        "BarstoolTopBase",
+        back_populates="top",
+        cascade="all, delete-orphan",
+        order_by="BarstoolTopBase.display_order",
+    )
+
+    def __repr__(self) -> str:
+        return f"<BarstoolTop(id={getattr(self, 'id', None)}, product_id={getattr(self, 'product_id', None)})>"
+
+
+class BarstoolTopBase(Base):
+    """Which bases fit which top, in display order"""
+
+    __tablename__ = "barstool_top_bases"
+    __table_args__ = (
+        UniqueConstraint("top_id", "base_id", name="uq_barstool_top_base"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    top_id = Column(
+        Integer, ForeignKey("barstool_tops.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    top = relationship("BarstoolTop", back_populates="base_links")
+    base_id = Column(
+        Integer, ForeignKey("barstool_bases.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    base = relationship("BarstoolBase")
+    display_order = Column(Integer, default=0, nullable=False)

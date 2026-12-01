@@ -27,6 +27,7 @@ import {
   RotateCcw,
   Images,
   Box,
+  Puzzle,
 } from 'lucide-react';
 
 /**
@@ -64,6 +65,7 @@ export const ADMIN_NAV = [
       { id: 'register', label: 'Product Register', icon: ClipboardList, path: '/admin/register' },
       { id: 'categories', label: 'Categories', icon: Tags, path: '/admin/categories' },
       { id: 'families', label: 'Product Families', icon: Users2, path: '/admin/families' },
+      { id: 'barstools', label: 'Barstools', icon: Puzzle, path: '/admin/barstools' },
     ],
   },
   {

@@ -4,6 +4,7 @@ import apiClient from '../config/apiClient';
 import logger from '../utils/logger';
 import { ensurePriceCents } from '../utils/apiHelpers';
 import { trackCartAdd, trackCartRemove } from '../utils/analytics';
+import { lineBarstoolBase, lineBarstoolBaseId } from '../utils/barstoolBase';
 
 const CONTEXT = 'CartStore';
 
@@ -59,7 +60,7 @@ export const useCartStore = create(
         const items = get().getItems();
         return items.reduce((sum, item) => {
           const raw = item.unit_price ?? item.product?.price ?? item.product?.base_price ?? 0;
-          const priceCents = ensurePriceCents(raw);
+          const priceCents = ensurePriceCents(raw) + (lineBarstoolBase(item)?.priceCents || 0);
           return sum + (priceCents * item.quantity);
         }, 0);
       },
@@ -124,17 +125,21 @@ export const useCartStore = create(
                              null;
           
           // Preserve other customizations
+          const barstoolBaseId = lineBarstoolBaseId({ customizations });
           const customOptions = { ...customizations };
           if (customOptions.finish) delete customOptions.finish;
           if (customOptions.upholstery) delete customOptions.upholstery;
           if (customOptions.selected_finish_id) delete customOptions.selected_finish_id;
           if (customOptions.selected_upholstery_id) delete customOptions.selected_upholstery_id;
+          delete customOptions.barstool_base;
+          delete customOptions.selected_barstool_base_id;
           
           const payload = {
             product_id: product.id,
             quantity,
             selected_finish_id: finishId,
             selected_upholstery_id: upholsteryId,
+            selected_barstool_base_id: barstoolBaseId,
             item_notes: customizations.custom_notes || customizations.item_notes || null,
             custom_options: Object.keys(customOptions).length > 0 ? customOptions : null
           };
@@ -425,12 +430,15 @@ export const useCartStore = create(
             if (customOptions.upholstery) delete customOptions.upholstery;
             if (customOptions.selected_finish_id) delete customOptions.selected_finish_id;
             if (customOptions.selected_upholstery_id) delete customOptions.selected_upholstery_id;
+            delete customOptions.barstool_base;
+            delete customOptions.selected_barstool_base_id;
             
             return {
               product_id: item.product.id,
               quantity: item.quantity,
               selected_finish_id: finishId,
               selected_upholstery_id: upholsteryId,
+              selected_barstool_base_id: lineBarstoolBaseId(item),
               custom_options: Object.keys(customOptions).length > 0 ? customOptions : null,
               item_notes: customizations.custom_notes || customizations.item_notes || item.item_notes || null
             };

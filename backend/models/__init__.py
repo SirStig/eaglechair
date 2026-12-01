@@ -53,6 +53,9 @@ from backend.models.chair import (
     Upholstery,
     Chair,
     ProductRelation,
+    BarstoolBase,
+    BarstoolTop,
+    BarstoolTopBase,
 )
 
 # Content models

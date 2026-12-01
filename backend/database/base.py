@@ -281,7 +281,8 @@ async def ensure_spec_profile_columns(target_engine=None) -> list[str]:
     return added
 
 
-# Product option columns added after chairs / product_variations first shipped.
+# Product option columns added after chairs / product_variations / line item
+# tables first shipped.
 # Listed in add order; each is a plain ADD COLUMN that MySQL, SQLite and
 # PostgreSQL all accept.
 PRODUCT_OPTION_COLUMNS = {
@@ -298,6 +299,17 @@ PRODUCT_OPTION_COLUMNS = {
         "upholstery_enabled": "BOOLEAN",
         "colors_enabled": "BOOLEAN",
         "laminates_enabled": "BOOLEAN",
+    },
+    # Chosen barstool base on cart / quote lines. Plain INTEGER here because
+    # SQLite can't add a foreign key with ALTER TABLE; new databases get the
+    # FK from create_all.
+    "cart_items": {
+        "selected_barstool_base_id": "INTEGER",
+        "barstool_base_name": "VARCHAR(255)",
+    },
+    "quote_items": {
+        "selected_barstool_base_id": "INTEGER",
+        "barstool_base_name": "VARCHAR(255)",
     },
 }
 

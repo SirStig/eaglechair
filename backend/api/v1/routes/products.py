@@ -34,6 +34,7 @@ from backend.services.catalog_cache import (
     get_cached_public_response,
     public_json_response,
 )
+from backend.services.barstool_service import BarstoolService
 from backend.services.pricing_service import PricingService
 from backend.services.product_service import ProductService
 from backend.utils.pagination import PaginatedResponse, PaginationParams
@@ -54,6 +55,18 @@ def _parse_id_list(raw: Optional[str], param: str) -> Optional[List[int]]:
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"{param} must be a comma-separated list of integers",
         )
+
+
+async def _flag_customizable_bases(db: AsyncSession, products: List) -> None:
+    """Set can_customize_base on products that are active barstool tops (one query)"""
+    if not products:
+        return
+    customizable_ids = await BarstoolService.customizable_product_ids(
+        db, (getattr(p, "id", None) for p in products)
+    )
+    for product in products:
+        if getattr(product, "id", None) in customizable_ids:
+            product.can_customize_base = True
 
 
 async def _populate_customizations(
@@ -175,6 +188,8 @@ async def _populate_customizations(
             }
     # Supplier types that belong to a switchable option group
     source_switch = {"upholstery": "upholstery_enabled", "laminate": "laminates_enabled"}
+
+    await _flag_customizable_bases(db, products)
 
     # Populate customizations for each product
     for product in products:
@@ -610,6 +625,7 @@ async def get_product(
         await _apply_pricing_tiers_to_products(db, company, [product])
 
     related = await ProductService.get_related_products(db, product.id, limit=100)
+    await _flag_customizable_bases(db, related)
     sa_attributes.set_committed_value(product, "related_products", related)
 
     return await public_json_response(
@@ -656,6 +672,7 @@ async def get_product_by_slug(
         await _apply_pricing_tiers_to_products(db, company, [product])
 
     related = await ProductService.get_related_products(db, product.id, limit=100)
+    await _flag_customizable_bases(db, related)
     sa_attributes.set_committed_value(product, "related_products", related)
 
     return await public_json_response(
@@ -691,6 +708,7 @@ async def get_product_by_model(
     await _populate_customizations(db, [product], respect_switches=False)
 
     related = await ProductService.get_related_products(db, product.id, limit=100)
+    await _flag_customizable_bases(db, related)
     sa_attributes.set_committed_value(product, "related_products", related)
 
     return product
@@ -1131,6 +1149,12 @@ async def get_family_members(
             "hover_images": hover_images,
             "lead_time_days": v.lead_time_days if v.lead_time_days is not None else p.lead_time_days,
         })
+
+    customizable_ids = await BarstoolService.customizable_product_ids(
+        db, (item["product_id"] for item in items)
+    )
+    for item in items:
+        item["can_customize_base"] = item["product_id"] in customizable_ids
 
     # Sort by display_order then name
     items.sort(key=lambda x: (x["display_order"] or 0, x["name"] or ""))

@@ -14,6 +14,7 @@ import { shareImageUrl } from '../config/site';
 import { productSeo } from '../utils/seoSchema';
 import { useCartStore } from '../store/cartStore';
 import productService from '../services/productService';
+import { barstoolCustomizeUrl } from '../services/barstoolService';
 import { getProductImages, getProductGalleryImages, resolveImageUrl, resolveFileUrl, variationHasOwnImage, getImageSrcSet, formatStockStatus, isInStock } from '../utils/apiHelpers';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
 import SpecSymbols, { SpecIcon } from '../components/ui/SpecSymbols';
@@ -298,6 +299,15 @@ const ProductDetailPage = () => {
     logger.info(CONTEXT, `Added to cart: ${product.name} x${quantity}${selectedVariation ? ` (variation: ${selectedVariation.sku})` : ''}`);
   };
 
+  const changeBaseUrl = product?.can_customize_base
+    ? barstoolCustomizeUrl(product, {
+      variationId: selectedVariation?.id,
+      finishId: finishParam,
+      colorId: colorParam,
+      upholsteryId: upholsteryParam,
+    })
+    : null;
+
   const scrollToCustomize = () => {
     customizeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -554,13 +564,22 @@ const ProductDetailPage = () => {
               <CustomOptionsNote className="mb-4" />
 
               {/* Customize Now Button */}
-              <Button
-                variant="primary"
-                className="w-full text-base py-3 px-6"
-                onClick={scrollToCustomize}
-              >
-                Customize Now
-              </Button>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Button
+                  variant="primary"
+                  className="w-full text-base py-3 px-6"
+                  onClick={scrollToCustomize}
+                >
+                  Customize Now
+                </Button>
+                {changeBaseUrl && (
+                  <Link to={changeBaseUrl} className="w-full">
+                    <Button variant="outline" className="w-full text-base py-3 px-6">
+                      Change the base
+                    </Button>
+                  </Link>
+                )}
+              </div>
 
               {variations.length > 0 && (
                 <div className="mt-6">
@@ -1129,6 +1148,13 @@ const ProductDetailPage = () => {
                   </svg>
                   Add {quantity} to Cart
                 </Button>
+                {changeBaseUrl && (
+                  <Link to={changeBaseUrl} className="mt-3 block">
+                    <Button variant="outline" className="w-full text-base py-3 px-6">
+                      Change the base
+                    </Button>
+                  </Link>
+                )}
               </div>
 
               {/* Lead Time */}

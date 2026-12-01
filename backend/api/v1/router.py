@@ -10,6 +10,7 @@ from backend.api.v1.routes import (
     admin_auth,
     analytics,
     auth,
+    barstools,
     cms_admin,
     cms_content,
     content,
@@ -27,6 +28,7 @@ router.include_router(admin_auth.router)
 
 # Include product catalog routes
 router.include_router(products.router)
+router.include_router(barstools.router)
 
 # Include dashboard routes at /dashboard (frontend expects /api/v1/dashboard/*)
 router.include_router(dashboard.router, prefix="/dashboard")

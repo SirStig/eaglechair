@@ -32,6 +32,7 @@ const ProductCatalogPage = lazy(() => import('./pages/ProductCatalogPage'));
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'));
 const ProductFamilyDetailPage = lazy(() => import('./pages/ProductFamilyDetailPage'));
 const RelatedProductsPage = lazy(() => import('./pages/RelatedProductsPage'));
+const BarstoolCustomizePage = lazy(() => import('./pages/BarstoolCustomizePage'));
 const SearchPage = lazy(() => import('./pages/SearchPage'));
 const GalleryPage = lazy(() => import('./pages/GalleryPage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
@@ -196,6 +197,8 @@ function App() {
             <Route path="/products/:productId/related" element={<RelatedProductsPage />} />
             {/* Fallback for direct ID/slug access */}
             <Route path="/products/:id" element={<ProductDetailPage />} />
+            <Route path="/customize/barstools" element={<BarstoolCustomizePage />} />
+            <Route path="/customize/barstools/:productSlug" element={<BarstoolCustomizePage />} />
             <Route path="/search" element={<SearchPage />} />
 
           {/* Info Pages */}

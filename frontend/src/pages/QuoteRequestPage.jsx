@@ -13,6 +13,7 @@ import { useCartStore } from '../store/cartStore';
 import { useAuthStore } from '../store/authStore';
 import apiClient from '../config/apiClient';
 import { getProductImage } from '../utils/apiHelpers';
+import { lineBarstoolBase, lineBarstoolBaseId } from '../utils/barstoolBase';
 import { trackQuoteStart, trackQuoteSubmit } from '../utils/analytics';
 
 const inputClass = 'w-full px-4 py-3 border border-cream-300 bg-white text-slate-800 placeholder-slate-400 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-base';
@@ -143,6 +144,7 @@ const QuoteRequestPage = () => {
           quantity: item.quantity,
           selected_finish_id: cust.finish?.id ?? cust.selected_finish_id ?? item.selected_finish_id ?? null,
           selected_upholstery_id: cust.upholstery?.id ?? cust.selected_upholstery_id ?? item.selected_upholstery_id ?? null,
+          selected_barstool_base_id: lineBarstoolBaseId(item),
           item_notes: cust.custom_notes ?? cust.item_notes ?? item.item_notes ?? null,
           custom_options: cust.custom_options ?? item.custom_options ?? null
         };
@@ -368,6 +370,7 @@ const QuoteRequestPage = () => {
                           {item.customizations?.finish && <Badge variant="secondaryLight" size="sm">Finish: {item.customizations.finish.name || item.customizations.finish}</Badge>}
                           {item.customizations?.upholstery && <Badge variant="secondaryLight" size="sm">Upholstery: {item.customizations.upholstery.name || item.customizations.upholstery}</Badge>}
                           {item.customizations?.laminate && <Badge variant="secondaryLight" size="sm">Laminate: {item.customizations.laminate.name || item.customizations.laminate}</Badge>}
+                          {lineBarstoolBase(item) && <Badge variant="secondaryLight" size="sm">Base: {lineBarstoolBase(item).name}</Badge>}
                         </div>
                         {(item.customizations?.custom_notes ?? item.item_notes) && (
                           <p className="text-sm text-slate-500 mt-2 italic">Note: {item.customizations?.custom_notes ?? item.item_notes}</p>
