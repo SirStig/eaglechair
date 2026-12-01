@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { barstoolAdminService } from '../../../services/barstoolService';
+import { baseCustomizerSource } from './barstools/barstoolAdmin';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
 import ImagePickerField from '../media/ImagePickerField';
 import ImageListField from '../media/ImageListField';
@@ -131,13 +132,24 @@ const ProductEditor = ({ product, onBack }) => {
       setUrlParams({ etab: null, vq: null, variation: null });
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [barstoolTopId, setBarstoolTopId] = useState(null);
+  // "Change the base": null follows the categories, true / false is this product only
+  const [barstoolSaved, setBarstoolSaved] = useState(null);
+  const [barstoolEnabled, setBarstoolEnabled] = useState(null);
+  const [categoryTree, setCategoryTree] = useState([]);
   useEffect(() => {
-    if (!product?.id || product._isNew) return undefined;
     let cancelled = false;
-    barstoolAdminService.getTopForProduct(product.id)
-      .then((top) => { if (!cancelled) setBarstoolTopId(top?.id ?? null); })
+    apiClient.get('/api/v1/admin/categories')
+      .then((tree) => { if (!cancelled) setCategoryTree(Array.isArray(tree) ? tree : []); })
       .catch(() => {});
+    if (product?.id && !product._isNew) {
+      barstoolAdminService.getProduct(product.id)
+        .then((row) => {
+          if (cancelled) return;
+          setBarstoolSaved(row);
+          setBarstoolEnabled(row?.enabled ?? null);
+        })
+        .catch(() => {});
+    }
     return () => { cancelled = true; };
   }, [product?.id, product?._isNew]);
   const [formData, setFormData] = useState({
@@ -209,6 +221,14 @@ const ProductEditor = ({ product, onBack }) => {
       return [c.id, parent ? `${parent.name} › ${c.name}` : c.name];
     }));
   }, [categories]);
+  const baseSource = useMemo(
+    () => baseCustomizerSource(
+      categoryTree,
+      [formData.category_id, ...(formData.category_ids || [])],
+      [formData.subcategory_id, ...(formData.subcategory_ids || [])],
+    ),
+    [categoryTree, formData.category_id, formData.category_ids, formData.subcategory_id, formData.subcategory_ids]
+  );
 
   // Multi-value fields
   const [images, setImages] = useState(() => {
@@ -702,10 +722,17 @@ const ProductEditor = ({ product, onBack }) => {
         green_certifications: greenCerts,
       };
 
-      if (product?._isNew) {
-        await apiClient.post('/api/v1/admin/products', saveData);
-      } else {
-        await apiClient.patch(`/api/v1/admin/products/${product.id}`, saveData);
+      const saved = product?._isNew
+        ? await apiClient.post('/api/v1/admin/products', saveData)
+        : await apiClient.patch(`/api/v1/admin/products/${product.id}`, saveData);
+      const savedId = saved?.id ?? product?.id;
+      if (savedId && barstoolEnabled !== (barstoolSaved?.enabled ?? null)) {
+        try {
+          await barstoolAdminService.saveProduct(savedId, { enabled: barstoolEnabled });
+        } catch (err) {
+          toast.error(apiErrorText(err, 'Product saved, but the "Change the base" setting was not'));
+          return;
+        }
       }
       toast.success('Product saved successfully!');
       onBack();
@@ -946,6 +973,37 @@ const ProductEditor = ({ product, onBack }) => {
                     );
                   })}
                 </div>
+              </div>
+
+              <div className="md:col-span-2 rounded-lg border border-dark-600 bg-dark-700/40 p-4">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <label htmlFor="barstool-base" className="text-sm font-medium text-dark-200">
+                    Change the base (barstools)
+                  </label>
+                  {!product?._isNew && product?.id && (
+                    <Link
+                      to={`/admin/barstools?product=${product.id}`}
+                      className="inline-flex items-center gap-1.5 text-sm text-primary-400 hover:text-primary-300"
+                    >
+                      <Puzzle className="h-4 w-4" aria-hidden="true" /> Bases, cutout & default
+                    </Link>
+                  )}
+                </div>
+                <select
+                  id="barstool-base"
+                  value={barstoolEnabled == null ? '' : String(barstoolEnabled)}
+                  onChange={(e) => setBarstoolEnabled(e.target.value === '' ? null : e.target.value === 'true')}
+                  className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none"
+                >
+                  <option value="">
+                    {baseSource ? `Follow categories (on, from ${baseSource})` : 'Follow categories (off)'}
+                  </option>
+                  <option value="true">On for this product</option>
+                  <option value="false">Off for this product</option>
+                </select>
+                <p className="mt-2 text-xs text-dark-400">
+                  When on, the product shows a “Change the base” button that opens the barstool customizer. Turn it on for a whole category under Categories.
+                </p>
               </div>
 
               <div className="md:col-span-2">
@@ -1965,9 +2023,9 @@ const ProductEditor = ({ product, onBack }) => {
         backLabel="Back to Product Catalog"
         actions={
           <>
-            {barstoolTopId && (
+            {!product?._isNew && product?.id && (barstoolEnabled ?? Boolean(baseSource)) && (
               <Link
-                to={`/admin/barstools?top=${barstoolTopId}`}
+                to={`/admin/barstools?product=${product.id}`}
                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-sm text-dark-100 transition-colors hover:bg-dark-700 hover:text-dark-50"
                 title="Bases customers can pair with this barstool"
               >

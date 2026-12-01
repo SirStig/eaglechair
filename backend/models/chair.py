@@ -140,6 +140,10 @@ class Category(Base):
     # NULL inherits from the parent category
     spec_profile = Column(String(32), nullable=True)
 
+    # Products here offer "Change the base" (barstool bases); NULL inherits
+    # from the parent category
+    base_customizer = Column(Boolean, nullable=True)
+
     # SEO
     meta_title = Column(String(255), nullable=True)
     meta_description = Column(Text, nullable=True)
@@ -186,6 +190,9 @@ class ProductSubcategory(Base):
 
     # Overrides the category's spec_profile; NULL inherits it
     spec_profile = Column(String(32), nullable=True)
+
+    # Overrides the category's base_customizer; NULL inherits it
+    base_customizer = Column(Boolean, nullable=True)
 
     def __repr__(self) -> str:
         try:
@@ -897,8 +904,10 @@ class BarstoolBase(Base):
 
 class BarstoolTop(Base):
     """
-    Marks a catalog product as a barstool top whose base can be changed.
-    The product itself is unchanged; deleting this row turns customization off.
+    Per-product barstool settings. Products in a category with
+    base_customizer on are customizable without a row; a row only overrides
+    that product: on/off, its top cutout and nudge, a narrower base list
+    (no links = every active base), and the default base.
     """
 
     __tablename__ = "barstool_tops"
@@ -908,14 +917,14 @@ class BarstoolTop(Base):
         Integer, ForeignKey("chairs.id", ondelete="CASCADE"), unique=True, nullable=False
     )
     product = relationship("Chair")
+    # NULL follows the product's categories
+    enabled = Column(Boolean, nullable=True)
     cutout_url = Column(String(500), nullable=True)
     nudge_y = Column(Integer, default=0, nullable=False)
     default_base_id = Column(
         Integer, ForeignKey("barstool_bases.id", ondelete="SET NULL"), nullable=True
     )
     default_base = relationship("BarstoolBase", foreign_keys=[default_base_id])
-    is_active = Column(Boolean, default=True, nullable=False)
-    display_order = Column(Integer, default=0, nullable=False)
 
     base_links = relationship(
         "BarstoolTopBase",

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDown, ArrowUp, ExternalLink, Eye, Plus, Search, Star, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ExternalLink, Eye, Plus, Search, Star, X } from 'lucide-react';
 import Card from '../../../ui/Card';
 import Button from '../../../ui/Button';
 import ImagePickerField from '../../media/ImagePickerField';
@@ -23,36 +23,50 @@ const Thumb = ({ base }) => {
 };
 
 /**
- * Barstool top settings: the top's cutout and nudge, which bases it accepts
- * (in order), its default base, and a live preview with the joint guide.
+ * One barstool product's settings: on / off (or follow its categories), the
+ * top cutout and nudge, every base or a chosen list (in order), the default
+ * base, and a live preview with the joint guide.
  */
-const BarstoolTopEditor = ({ top, bases, onBack, onSave, onRemoved }) => {
+const BarstoolTopEditor = ({ row, bases, onBack, onSave }) => {
   const toast = useToast();
-  const product = top.product;
+  const product = row.product;
   const [form, setForm] = useState({
-    cutout_url: top.cutout_url || '',
-    nudge_y: top.nudge_y || 0,
-    is_active: top.is_active,
-    base_ids: top.base_ids,
-    default_base_id: top.default_base_id,
+    enabled: row.enabled,
+    cutout_url: row.cutout_url || '',
+    nudge_y: row.nudge_y || 0,
+    base_ids: row.base_ids,
+    default_base_id: row.default_base_id,
   });
-  const [previewBaseId, setPreviewBaseId] = useState(top.default_base_id ?? top.base_ids[0] ?? null);
+  const [chooseBases, setChooseBases] = useState(row.base_ids.length > 0);
+  const [previewBaseId, setPreviewBaseId] = useState(row.default_base_id ?? row.base_ids[0] ?? null);
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
 
   const baseById = useMemo(() => new Map(bases.map((b) => [b.id, b])), [bases]);
-  const selected = form.base_ids.map((id) => baseById.get(id)).filter(Boolean);
+  const activeBases = useMemo(() => bases.filter((b) => b.is_active), [bases]);
+  const selected = chooseBases
+    ? form.base_ids.map((id) => baseById.get(id)).filter(Boolean)
+    : activeBases;
   const available = useMemo(() => {
     const q = search.trim().toLowerCase();
     return bases.filter((b) => !form.base_ids.includes(b.id) && (!q || b.name.toLowerCase().includes(q)));
   }, [bases, form.base_ids, search]);
   const previewBase = baseById.get(previewBaseId) || selected[0] || null;
+  const followsOn = Boolean(row.category_source);
+  const isOn = form.enabled ?? followsOn;
 
   const update = (changes) => setForm((prev) => ({ ...prev, ...changes }));
 
+  const setMode = (choose) => {
+    setChooseBases(choose);
+    if (choose && form.base_ids.length === 0) {
+      const ids = activeBases.map((b) => b.id);
+      update({ base_ids: ids, default_base_id: ids.includes(form.default_base_id) ? form.default_base_id : ids[0] ?? null });
+    }
+  };
+
   const addBase = (id) => {
-    const base_ids = [...form.base_ids, id];
-    update({ base_ids, default_base_id: form.default_base_id ?? id });
+    update({ base_ids: [...form.base_ids, id], default_base_id: form.default_base_id ?? id });
     setPreviewBaseId(id);
   };
 
@@ -74,31 +88,28 @@ const BarstoolTopEditor = ({ top, bases, onBack, onSave, onRemoved }) => {
   };
 
   const handleSave = async () => {
+    if (chooseBases && form.base_ids.length === 0) {
+      toast.error('Choose at least one base, or switch back to “Every active base”.');
+      return;
+    }
     setSaving(true);
     try {
-      const saved = await barstoolAdminService.updateTop(top.id, {
+      const base_ids = chooseBases ? form.base_ids : [];
+      const offered = chooseBases ? base_ids : activeBases.map((b) => b.id);
+      const defaultId = form.default_base_id;
+      // The first base is the default anyway; storing it would pin it
+      const default_base_id = offered.includes(defaultId) && defaultId !== offered[0] ? defaultId : null;
+      const saved = await barstoolAdminService.saveProduct(row.product_id, {
+        enabled: form.enabled,
         cutout_url: form.cutout_url || null,
         nudge_y: form.nudge_y,
-        is_active: form.is_active,
-        base_ids: form.base_ids,
-        default_base_id: form.default_base_id,
+        base_ids,
+        default_base_id,
       });
       onSave(saved);
     } catch (err) {
       toast.error(apiErrorText(err, 'Failed to save barstool'));
     } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleRemove = async () => {
-    if (!confirm(`Stop offering base changes for "${product?.name}"? The product itself is not changed.`)) return;
-    setSaving(true);
-    try {
-      await barstoolAdminService.deleteTop(top.id);
-      onRemoved();
-    } catch (err) {
-      toast.error(apiErrorText(err, 'Failed to remove barstool'));
       setSaving(false);
     }
   };
@@ -113,26 +124,45 @@ const BarstoolTopEditor = ({ top, bases, onBack, onSave, onRemoved }) => {
         backLabel="Back to Barstools"
         eyebrow="Products · Barstools"
         title={product?.name || 'Barstool'}
-        description={`Model ${product?.model_number || '—'}. Choose which bases fit this top and how the cutouts line up. The catalog photo of the stool is not changed.`}
+        description={`Model ${product?.model_number || '—'}. Which bases customers can pick for this stool and how the cutouts line up. The catalog photo of the stool is not changed.`}
         actions={
-          <>
-            {product && (
-              <Link
-                to={`/admin/catalog?edit=${product.id}`}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-sm text-dark-200 hover:bg-dark-700 hover:text-dark-50"
-              >
-                <ExternalLink className="h-4 w-4" /> Edit product
-              </Link>
-            )}
-            <Button variant="ghost" size="sm" onClick={handleRemove} disabled={saving} className="text-red-300 hover:text-red-200">
-              <Trash2 className="mr-1.5 h-4 w-4" /> Remove
-            </Button>
-          </>
+          product && (
+            <Link
+              to={`/admin/catalog?edit=${product.id}`}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-sm text-dark-200 hover:bg-dark-700 hover:text-dark-50"
+            >
+              <ExternalLink className="h-4 w-4" /> Edit product
+            </Link>
+          )
         }
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
         <div className="space-y-6">
+          <Card className="bg-dark-800 border-dark-700">
+            <div className="space-y-3">
+              <h2 className="font-serif text-lg font-bold text-dark-50">“Change the base” button</h2>
+              <select
+                aria-label="Change the base button"
+                value={form.enabled == null ? '' : String(form.enabled)}
+                onChange={(e) => update({ enabled: e.target.value === '' ? null : e.target.value === 'true' })}
+                className={INPUT}
+                disabled={saving}
+              >
+                <option value="">
+                  {followsOn ? `Follow categories (on, from ${row.category_source})` : 'Follow categories (off)'}
+                </option>
+                <option value="true">On for this product</option>
+                <option value="false">Off for this product</option>
+              </select>
+              <p className="text-xs text-dark-300">
+                {isOn
+                  ? 'Customers see the button on this product’s page, quick view, and catalog card.'
+                  : 'The button is hidden for this product.'}
+              </p>
+            </div>
+          </Card>
+
           <Card className="bg-dark-800 border-dark-700">
             <div className="space-y-5">
               <h2 className="font-serif text-lg font-bold text-dark-50">Top cutout</h2>
@@ -146,33 +176,35 @@ const BarstoolTopEditor = ({ top, bases, onBack, onSave, onRemoved }) => {
                 disabled={saving}
               />
               <NudgeField id="top-nudge" value={form.nudge_y} onChange={(v) => update({ nudge_y: v })} disabled={saving} />
-              <label className="flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={form.is_active}
-                  onChange={(e) => update({ is_active: e.target.checked })}
-                  className="rounded border-dark-500"
-                />
-                <span className="text-dark-200">Offer “Change the base” for this product</span>
-              </label>
             </div>
           </Card>
 
           <Card className="bg-dark-800 border-dark-700">
             <div className="space-y-4">
               <div>
-                <h2 className="font-serif text-lg font-bold text-dark-50">Compatible bases</h2>
-                <p className="text-sm text-dark-300">In the order customers see them. The starred base is selected when the page opens.</p>
+                <h2 className="font-serif text-lg font-bold text-dark-50">Bases</h2>
+                <p className="text-sm text-dark-300">The starred base is selected when the page opens.</p>
+              </div>
+
+              <div className="flex flex-wrap gap-4 text-sm text-dark-100">
+                <label className="flex cursor-pointer items-center gap-2">
+                  <input type="radio" name="base-mode" checked={!chooseBases} onChange={() => setMode(false)} disabled={saving} />
+                  Every active base
+                </label>
+                <label className="flex cursor-pointer items-center gap-2">
+                  <input type="radio" name="base-mode" checked={chooseBases} onChange={() => setMode(true)} disabled={saving} />
+                  Only these bases
+                </label>
               </div>
 
               {selected.length === 0 ? (
                 <p className="rounded-lg border border-dashed border-dark-600 p-4 text-center text-sm text-dark-300">
-                  No bases yet. Add at least one below; until then the button stays hidden on the website.
+                  {chooseBases ? 'No bases chosen yet. Add at least one below.' : 'No active bases yet. Add them on the Bases tab.'}
                 </p>
               ) : (
                 <ol className="divide-y divide-dark-700 rounded-lg border border-dark-700">
                   {selected.map((base, index) => {
-                    const isDefault = form.default_base_id === base.id;
+                    const isDefault = (form.default_base_id ?? selected[0]?.id) === base.id;
                     const isPreview = previewBase?.id === base.id;
                     return (
                       <li key={base.id} className={`flex items-center gap-3 p-2.5 ${isPreview ? 'bg-primary-500/5' : ''}`}>
@@ -205,15 +237,19 @@ const BarstoolTopEditor = ({ top, bases, onBack, onSave, onRemoved }) => {
                           >
                             <Eye className="h-4 w-4" />
                           </button>
-                          <button type="button" onClick={() => moveBase(index, -1)} disabled={index === 0} className="rounded p-2 text-dark-300 hover:text-dark-50 disabled:opacity-30" aria-label="Move up">
-                            <ArrowUp className="h-4 w-4" />
-                          </button>
-                          <button type="button" onClick={() => moveBase(index, 1)} disabled={index === selected.length - 1} className="rounded p-2 text-dark-300 hover:text-dark-50 disabled:opacity-30" aria-label="Move down">
-                            <ArrowDown className="h-4 w-4" />
-                          </button>
-                          <button type="button" onClick={() => removeBase(base.id)} className="rounded p-2 text-red-300 hover:bg-red-900/20" aria-label={`Remove ${base.name}`}>
-                            <X className="h-4 w-4" />
-                          </button>
+                          {chooseBases && (
+                            <>
+                              <button type="button" onClick={() => moveBase(index, -1)} disabled={index === 0} className="rounded p-2 text-dark-300 hover:text-dark-50 disabled:opacity-30" aria-label="Move up">
+                                <ArrowUp className="h-4 w-4" />
+                              </button>
+                              <button type="button" onClick={() => moveBase(index, 1)} disabled={index === selected.length - 1} className="rounded p-2 text-dark-300 hover:text-dark-50 disabled:opacity-30" aria-label="Move down">
+                                <ArrowDown className="h-4 w-4" />
+                              </button>
+                              <button type="button" onClick={() => removeBase(base.id)} className="rounded p-2 text-red-300 hover:bg-red-900/20" aria-label={`Remove ${base.name}`}>
+                                <X className="h-4 w-4" />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </li>
                     );
@@ -221,7 +257,7 @@ const BarstoolTopEditor = ({ top, bases, onBack, onSave, onRemoved }) => {
                 </ol>
               )}
 
-              {bases.length > form.base_ids.length && (
+              {chooseBases && bases.length > form.base_ids.length && (
                 <div className="space-y-2 border-t border-dark-700 pt-4">
                   <label className={LABEL} htmlFor="base-search">Add a base</label>
                   <div className="relative">
@@ -256,9 +292,6 @@ const BarstoolTopEditor = ({ top, bases, onBack, onSave, onRemoved }) => {
                   </ul>
                 </div>
               )}
-              {bases.length === 0 && (
-                <p className="text-sm text-dark-300">Create bases on the Bases tab first.</p>
-              )}
             </div>
           </Card>
 
@@ -283,8 +316,8 @@ const BarstoolTopEditor = ({ top, bases, onBack, onSave, onRemoved }) => {
               </p>
             </div>
             <BarstoolStage top={stageTop(product, form)} base={stageBase(previewBase)} showGuide />
-            {activeSelected.length === 0 && selected.length > 0 && (
-              <p className="text-xs text-amber-300">Every attached base is hidden, so the button won’t show.</p>
+            {chooseBases && activeSelected.length === 0 && selected.length > 0 && (
+              <p className="text-xs text-amber-300">Every chosen base is hidden, so the button won’t show.</p>
             )}
           </div>
         </Card>

@@ -311,6 +311,13 @@ PRODUCT_OPTION_COLUMNS = {
         "selected_barstool_base_id": "INTEGER",
         "barstool_base_name": "VARCHAR(255)",
     },
+    # Barstool "Change the base" switch; NULL inherits from the parent
+    "categories": {
+        "base_customizer": "BOOLEAN",
+    },
+    "product_subcategories": {
+        "base_customizer": "BOOLEAN",
+    },
 }
 
 

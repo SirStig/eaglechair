@@ -25,6 +25,7 @@ const CategoryEditor = ({ category, categories, parentCategory, isSubcategory, o
         display_order: category?.display_order ?? 0,
         is_active: category?.is_active !== false,
         spec_profile: category?.spec_profile || null,
+        base_customizer: category?.base_customizer ?? null,
         category_id: (parentCategory?.id != null ? parentCategory.id : category?.category_id) ?? null
       };
     }
@@ -36,6 +37,7 @@ const CategoryEditor = ({ category, categories, parentCategory, isSubcategory, o
       icon_url: category?.icon_url || '',
       banner_image_url: category?.banner_image_url || '',
       spec_profile: category?.spec_profile || null,
+      base_customizer: category?.base_customizer ?? null,
       meta_title: category?.meta_title || '',
       meta_description: category?.meta_description || '',
       display_order: category?.display_order || 0,
@@ -90,7 +92,8 @@ const CategoryEditor = ({ category, categories, parentCategory, isSubcategory, o
           description: formData.description || null,
           display_order: formData.display_order ?? 0,
           is_active: formData.is_active !== false,
-          spec_profile: formData.spec_profile || null
+          spec_profile: formData.spec_profile || null,
+          base_customizer: formData.base_customizer ?? null
         };
         if (category?.id) {
           await apiClient.put(`/api/v1/admin/catalog/subcategories/${category.id}`, payload);
@@ -301,6 +304,26 @@ const CategoryEditor = ({ category, categories, parentCategory, isSubcategory, o
                   </select>
                   <p className="mt-1 text-xs text-dark-300">
                     Which catalog dimension symbols product pages show for products in this {subcategoryMode ? 'subcategory' : 'category'}.
+                  </p>
+                </div>
+                <div className="col-span-2">
+                  <label htmlFor="base_customizer" className="block text-sm font-medium text-dark-200 mb-2">
+                    Barstool base customizer
+                  </label>
+                  <select
+                    id="base_customizer"
+                    value={formData.base_customizer === true ? 'true' : formData.base_customizer === false && (subcategoryMode || formData.parent_id) ? 'false' : ''}
+                    onChange={(e) => handleChange('base_customizer', e.target.value === '' ? null : e.target.value === 'true')}
+                    className="w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all"
+                  >
+                    <option value="">
+                      {subcategoryMode || formData.parent_id ? 'Inherit from parent category' : 'Off'}
+                    </option>
+                    <option value="true">On: products here offer “Change the base”</option>
+                    {(subcategoryMode || formData.parent_id) && <option value="false">Off for this {subcategoryMode ? 'subcategory' : 'category'}</option>}
+                  </select>
+                  <p className="mt-1 text-xs text-dark-300">
+                    Products in this {subcategoryMode ? 'subcategory' : 'category'} get a “Change the base” button that opens the barstool customizer with every active base. Bases and per-product exceptions are managed under Products → Barstools.
                   </p>
                 </div>
               </div>

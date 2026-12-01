@@ -36,6 +36,8 @@ class CategoryBase(BaseModel):
     icon_url: Optional[str] = Field(None, max_length=500)
     banner_image_url: Optional[str] = Field(None, max_length=500)
     spec_profile: Optional[SpecProfile] = None
+    # Products here offer "Change the base"; None inherits from the parent
+    base_customizer: Optional[bool] = None
     meta_title: Optional[str] = Field(None, max_length=255)
     meta_description: Optional[str] = None
 
@@ -58,6 +60,8 @@ class CategoryUpdate(BaseModel):
     icon_url: Optional[str] = Field(None, max_length=500)
     banner_image_url: Optional[str] = Field(None, max_length=500)
     spec_profile: Optional[SpecProfile] = None
+    # Products here offer "Change the base"; None inherits from the parent
+    base_customizer: Optional[bool] = None
     meta_title: Optional[str] = Field(None, max_length=255)
     meta_description: Optional[str] = None
 

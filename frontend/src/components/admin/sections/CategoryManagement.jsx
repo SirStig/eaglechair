@@ -33,6 +33,20 @@ import { idAction, retiredBy } from '../bulk/bulkActions';
 import { SelectAllCheckbox, RowCheckbox, SelectCell } from '../bulk/SelectCheckbox';
 import { openOnRowClick } from '../bulk/rowClick';
 
+const BaseCustomizerBadge = ({ value }) => {
+  if (value == null) return null;
+  return (
+    <span
+      className={`mt-1 block w-fit rounded px-2 py-0.5 text-xs font-medium ${
+        value ? 'border border-primary-800 bg-primary-900/30 text-primary-300' : 'border border-dark-600 text-dark-400'
+      }`}
+      title="Barstool base customizer"
+    >
+      {value ? 'Change the base' : 'No base change'}
+    </span>
+  );
+};
+
 function compareValues(a, b, dir) {
   const va = a == null ? '' : a;
   const vb = b == null ? '' : b;
@@ -165,6 +179,7 @@ function SortableCategoryRow({ category, index, isExpanded, hasSubcategories, on
           }`}>
             {category.is_active ? 'Active' : 'Inactive'}
           </span>
+          <BaseCustomizerBadge value={category.base_customizer} />
         </td>
         <td className="px-3 sm:px-6 py-3 sm:py-4">
           <div className="flex items-center justify-end gap-2">
@@ -255,6 +270,7 @@ function SortableCategoryRow({ category, index, isExpanded, hasSubcategories, on
             }`}>
               {subcat.is_active ? 'Active' : 'Inactive'}
             </span>
+            <BaseCustomizerBadge value={subcat.base_customizer} />
           </td>
           <td className="px-6 py-3">
             <div className="flex items-center justify-end gap-2">

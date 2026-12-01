@@ -26,15 +26,16 @@ const BarstoolBaseEditor = ({ base, tops, onBack, onSave }) => {
     nudge_y: base?.nudge_y || 0,
     is_active: base?.is_active !== false,
   });
+  // Barstools offering this base: every one without its own base list, plus lists that include it
   const linkedTops = useMemo(
-    () => (base ? tops.filter((t) => t.base_ids.includes(base.id)) : []),
+    () => tops.filter((t) => t.base_ids.length === 0 || (base && t.base_ids.includes(base.id))),
     [tops, base]
   );
   const previewChoices = linkedTops.length ? linkedTops : tops;
   const [previewTopId, setPreviewTopId] = useState(
-    () => (previewChoices.find((t) => t.cutout_url) || previewChoices[0])?.id ?? null
+    () => (previewChoices.find((t) => t.cutout_url) || previewChoices[0])?.product_id ?? null
   );
-  const previewTop = previewChoices.find((t) => t.id === previewTopId) || null;
+  const previewTop = previewChoices.find((t) => t.product_id === previewTopId) || null;
   const [saving, setSaving] = useState(false);
   const feedback = useFormFeedback();
 
@@ -82,7 +83,7 @@ const BarstoolBaseEditor = ({ base, tops, onBack, onSave }) => {
         backLabel="Back to Barstools"
         eyebrow="Products · Barstools"
         title={base ? `Edit base: ${base.name}` : 'Add base'}
-        description="A base is created once and attached to every barstool top it fits."
+        description="A base is created once. Every barstool offers it unless that barstool has its own base list."
       />
 
       <form ref={feedback.formRef} noValidate onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
@@ -192,8 +193,8 @@ const BarstoolBaseEditor = ({ base, tops, onBack, onSave }) => {
                   className={INPUT}
                 >
                   {previewChoices.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.product?.name || `Top ${t.id}`}{t.cutout_url ? '' : ' (no cutout)'}
+                    <option key={t.product_id} value={t.product_id}>
+                      {t.product?.name || `Product ${t.product_id}`}{t.cutout_url ? '' : ' (no cutout)'}
                     </option>
                   ))}
                 </select>
@@ -207,8 +208,8 @@ const BarstoolBaseEditor = ({ base, tops, onBack, onSave }) => {
             {base && (
               <p className="text-xs text-dark-300">
                 {linkedTops.length
-                  ? `Fits ${linkedTops.length} barstool${linkedTops.length === 1 ? '' : 's'}.`
-                  : 'Not attached to any barstool yet. Attach it from a barstool on the Barstools tab.'}
+                  ? `Offered on ${linkedTops.length} barstool${linkedTops.length === 1 ? '' : 's'}.`
+                  : 'Not offered on any barstool: every barstool has its own base list without it.'}
               </p>
             )}
           </div>

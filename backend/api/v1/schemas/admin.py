@@ -525,6 +525,9 @@ class SubcategoryCreate(BaseModel):
     spec_profile: Optional[SpecProfile] = Field(
         None, description="Spec symbol set; null inherits from the category"
     )
+    base_customizer: Optional[bool] = Field(
+        None, description='Offer "Change the base"; null inherits from the category'
+    )
 
 
 class SubcategoryUpdate(BaseModel):
@@ -542,6 +545,9 @@ class SubcategoryUpdate(BaseModel):
     is_active: Optional[bool] = Field(None, description="Is active")
     spec_profile: Optional[SpecProfile] = Field(
         None, description="Spec symbol set; null inherits from the category"
+    )
+    base_customizer: Optional[bool] = Field(
+        None, description='Offer "Change the base"; null inherits from the category'
     )
 
 

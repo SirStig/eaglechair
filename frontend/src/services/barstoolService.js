@@ -8,18 +8,19 @@ export const barstoolService = {
   getTop: (slug) => apiClient.get(`/api/v1/barstools/tops/${encodeURIComponent(slug)}`),
 };
 
-/** Admin: shared bases, customizable tops, and which bases fit each top */
+/**
+ * Admin: shared bases, and per-product barstool settings. Which products are
+ * barstools comes from the category "Change the base" switch.
+ */
 export const barstoolAdminService = {
   listBases: () => apiClient.get(`${ADMIN}/bases`),
   createBase: (data) => apiClient.post(`${ADMIN}/bases`, data),
   updateBase: (id, data) => apiClient.put(`${ADMIN}/bases/${id}`, data),
   deleteBase: (id) => apiClient.delete(`${ADMIN}/bases/${id}`),
 
-  listTops: () => apiClient.get(`${ADMIN}/tops`),
-  getTopForProduct: (productId) => apiClient.get(`${ADMIN}/tops/by-product/${productId}`),
-  createTop: (data) => apiClient.post(`${ADMIN}/tops`, data),
-  updateTop: (id, data) => apiClient.put(`${ADMIN}/tops/${id}`, data),
-  deleteTop: (id) => apiClient.delete(`${ADMIN}/tops/${id}`),
+  listProducts: (search) => apiClient.get(`${ADMIN}/products`, { params: { search: search || undefined } }),
+  getProduct: (productId) => apiClient.get(`${ADMIN}/products/${productId}`),
+  saveProduct: (productId, data) => apiClient.put(`${ADMIN}/products/${productId}`, data),
 };
 
 /** Customize page URL for a product, carrying the current selections */

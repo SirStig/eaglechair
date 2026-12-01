@@ -52,6 +52,7 @@ def _category_dict(category: Category, children: List[dict]) -> dict:
         "icon_url": category.icon_url,
         "banner_image_url": category.banner_image_url,
         "spec_profile": category.spec_profile,
+        "base_customizer": category.base_customizer,
         "meta_title": category.meta_title,
         "meta_description": category.meta_description,
         "created_at": category.created_at,
@@ -88,6 +89,7 @@ async def _load_category_children(db: AsyncSession, category_id: int) -> List[di
             "icon_url": None,  # ProductSubcategory doesn't have image fields
             "banner_image_url": None,
             "spec_profile": sub.spec_profile,
+            "base_customizer": sub.base_customizer,
             "meta_title": None,  # ProductSubcategory doesn't have meta fields
             "meta_description": None,
             "created_at": getattr(sub, "created_at", None),
@@ -116,6 +118,7 @@ async def _load_category_children(db: AsyncSession, category_id: int) -> List[di
             "icon_url": nested.icon_url,
             "banner_image_url": nested.banner_image_url,
             "spec_profile": nested.spec_profile,
+            "base_customizer": nested.base_customizer,
             "meta_title": nested.meta_title,
             "meta_description": nested.meta_description,
             "created_at": nested.created_at,
@@ -209,6 +212,7 @@ async def create_category(
         icon_url=category_data.icon_url,
         banner_image_url=category_data.banner_image_url,
         spec_profile=category_data.spec_profile,
+        base_customizer=category_data.base_customizer,
         meta_title=category_data.meta_title,
         meta_description=category_data.meta_description,
         display_order=category_data.display_order,
@@ -417,6 +421,7 @@ async def reorder_categories(
         "icon_url": category.icon_url,
         "banner_image_url": category.banner_image_url,
         "spec_profile": category.spec_profile,
+        "base_customizer": category.base_customizer,
         "meta_title": category.meta_title,
         "meta_description": category.meta_description,
     }
