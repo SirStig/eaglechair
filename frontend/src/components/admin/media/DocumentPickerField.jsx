@@ -9,6 +9,8 @@ const ACCEPTS = {
   pdf: /\.pdf$/i,
   word: /\.docx?$/i,
   zip: /\.zip$/i,
+  cad: /\.(dwg|dxf|skp|rfa)$/i,
+  spreadsheet: /\.(xlsx?|csv)$/i,
 };
 
 /**

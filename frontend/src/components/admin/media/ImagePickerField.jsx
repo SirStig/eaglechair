@@ -3,6 +3,7 @@ import { ImagePlus, Loader2 } from 'lucide-react';
 import ResponsiveImage from '../../ui/ResponsiveImage';
 import { resolveImageUrl } from '../../../utils/apiHelpers';
 import { uploadImage } from '../../../utils/imageUpload';
+import { looksLikeImage } from '../../../utils/prepareImage';
 import MediaLibraryModal from './MediaLibraryModal';
 
 const CHECKER =
@@ -29,22 +30,24 @@ const ImagePickerField = ({
 }) => {
   const [open, setOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [phase, setPhase] = useState('');
   const [error, setError] = useState(null);
   const [dragOver, setDragOver] = useState(false);
 
   const handleDrop = async (e) => {
     e.preventDefault();
     setDragOver(false);
-    const file = Array.from(e.dataTransfer?.files || []).find((f) => f.type.startsWith('image/'));
+    const file = Array.from(e.dataTransfer?.files || []).find(looksLikeImage);
     if (!file || disabled) return;
     setUploading(true);
     setError(null);
     try {
-      onChange(await uploadImage(file, subfolder));
+      onChange(await uploadImage(file, subfolder, { onStatus: setPhase }));
     } catch (err) {
       setError(err?.data?.detail || err?.message || 'Upload failed');
     } finally {
       setUploading(false);
+      setPhase('');
     }
   };
 
@@ -89,7 +92,7 @@ const ImagePickerField = ({
         )}
         {uploading && (
           <span className="absolute inset-0 flex items-center justify-center gap-2 bg-dark-950/70 text-sm text-dark-50">
-            <Loader2 className="h-4 w-4 animate-spin" /> Uploading…
+            <Loader2 className="h-4 w-4 animate-spin" /> {phase === 'converting' ? 'Converting…' : 'Uploading…'}
           </span>
         )}
       </button>

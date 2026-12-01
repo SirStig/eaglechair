@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, ImagePlus, Loader2, X } from 'lucide-react';
 import ResponsiveImage from '../../ui/ResponsiveImage';
 import { resolveImageUrl } from '../../../utils/apiHelpers';
 import { uploadImage } from '../../../utils/imageUpload';
+import { looksLikeImage } from '../../../utils/prepareImage';
 import MediaLibraryModal from './MediaLibraryModal';
 
 /**
@@ -26,6 +27,7 @@ const ImageListField = ({
   const urls = (Array.isArray(value) ? value : []).filter(Boolean);
   const [open, setOpen] = useState(false);
   const [uploading, setUploading] = useState(0);
+  const [phase, setPhase] = useState('');
   const [error, setError] = useState(null);
   const canAdd = !max || urls.length < max;
 
@@ -46,12 +48,13 @@ const ImageListField = ({
   const handleDrop = async (e) => {
     e.preventDefault();
     if (disabled) return;
-    const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type.startsWith('image/'));
+    const files = Array.from(e.dataTransfer?.files || []).filter(looksLikeImage);
     if (!files.length) return;
     setUploading(files.length);
     setError(null);
-    const results = await Promise.allSettled(files.map((f) => uploadImage(f, subfolder)));
+    const results = await Promise.allSettled(files.map((f) => uploadImage(f, subfolder, { onStatus: setPhase })));
     setUploading(0);
+    setPhase('');
     add(results.filter((r) => r.status === 'fulfilled').map((r) => r.value));
     if (results.some((r) => r.status === 'rejected')) setError('Some images failed to upload');
   };
@@ -106,7 +109,7 @@ const ImageListField = ({
               className="flex h-full w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-dark-600 text-dark-300 transition-colors hover:border-primary-500 hover:text-dark-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
             >
               {uploading ? <Loader2 className="h-6 w-6 animate-spin" /> : <ImagePlus className="h-6 w-6" />}
-              <span className="text-xs">{uploading ? `Uploading ${uploading}…` : 'Add images'}</span>
+              <span className="text-xs">{uploading ? (phase === 'converting' ? 'Converting…' : `Uploading ${uploading}…`) : 'Add images'}</span>
             </button>
           </li>
         )}

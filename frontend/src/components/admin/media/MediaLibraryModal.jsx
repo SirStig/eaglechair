@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Image as ImageIcon, Loader2, Search, Trash2, Upload, X } from 'lucide-react';
 import { uploadImage } from '../../../utils/imageUpload';
+import { IMAGE_ACCEPT, likelyNeedsConversion, looksLikeImage } from '../../../utils/prepareImage';
 import { resolveImageUrl } from '../../../utils/apiHelpers';
 import { deleteMediaImage, listMediaImages } from '../../../services/mediaLibraryService';
 
@@ -156,17 +157,23 @@ const MediaLibraryModal = ({
   };
 
   const handleFiles = async (fileList) => {
-    const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
+    const files = Array.from(fileList || []).filter(looksLikeImage);
     if (!files.length) return;
     const toUpload = multiple ? files : files.slice(0, 1);
-    const batch = toUpload.map((file) => ({ id: `${file.name}-${file.size}-${Math.random()}`, name: file.name, status: 'uploading' }));
+    const batch = toUpload.map((file) => ({
+      id: `${file.name}-${file.size}-${Math.random()}`,
+      name: file.name,
+      status: likelyNeedsConversion(file) ? 'converting' : 'uploading',
+    }));
     setUploads((prev) => [...batch, ...prev]);
 
     const uploaded = [];
     await Promise.all(toUpload.map(async (file, idx) => {
       const { id } = batch[idx];
       try {
-        const url = await uploadImage(file, subfolder);
+        const url = await uploadImage(file, subfolder, {
+          onStatus: (status) => setUploads((prev) => prev.map((u) => (u.id === id ? { ...u, status } : u))),
+        });
         uploaded[idx] = url;
         setUploads((prev) => prev.map((u) => (u.id === id ? { ...u, status: 'done' } : u)));
       } catch (err) {
@@ -223,7 +230,9 @@ const MediaLibraryModal = ({
 
   if (!isOpen || !mounted) return null;
 
-  const activeUploads = uploads.filter((u) => u.status === 'uploading').length;
+  const convertingCount = uploads.filter((u) => u.status === 'converting').length;
+  const uploadingCount = uploads.filter((u) => u.status === 'uploading').length;
+  const activeUploads = convertingCount + uploadingCount;
   const failedUploads = uploads.filter((u) => u.status === 'error');
   const detail = selectedItems.length === 1 ? selectedItems[0] : null;
   const canDelete = detail && detail.on_disk && !detail.used_by?.length && !alreadyAdded.has(detail.url);
@@ -265,7 +274,7 @@ const MediaLibraryModal = ({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept={IMAGE_ACCEPT}
               multiple={multiple}
               className="sr-only"
               tabIndex={-1}
@@ -351,10 +360,16 @@ const MediaLibraryModal = ({
         {/* Upload status */}
         {(activeUploads > 0 || failedUploads.length > 0) && (
           <div className="space-y-1 border-b border-dark-600 bg-dark-800/60 px-4 py-2 text-xs sm:px-5" aria-live="polite">
-            {activeUploads > 0 && (
+            {convertingCount > 0 && (
               <p className="flex items-center gap-2 text-dark-100">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Uploading {activeUploads} image{activeUploads === 1 ? '' : 's'}…
+                Converting {convertingCount} image{convertingCount === 1 ? '' : 's'}…
+              </p>
+            )}
+            {uploadingCount > 0 && (
+              <p className="flex items-center gap-2 text-dark-100">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Uploading {uploadingCount} image{uploadingCount === 1 ? '' : 's'}…
               </p>
             )}
             {failedUploads.map((u) => (

@@ -19,7 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from backend.api.dependencies import get_current_admin
 from backend.core.config import settings
 from backend.database.base import get_db
-from backend.services import document_library_service, media_library_service, media_service
+from backend.services import document_library_service, image_convert_service, media_library_service, media_service
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +64,10 @@ ALLOWED_IMAGE_MIMES = {
     "image/webp", "image/svg+xml"
 }
 
-ALLOWED_DOCUMENT_EXTENSIONS = {".pdf", ".doc", ".docx", ".zip"}
+# CAD and spreadsheets are stored as the original file. Their bytes have no
+# reliable shared magic, so the extension allowlist is what admits them.
+RELAXED_DOCUMENT_EXTENSIONS = {".dwg", ".dxf", ".skp", ".rfa", ".xls", ".xlsx", ".csv"}
+ALLOWED_DOCUMENT_EXTENSIONS = {".pdf", ".doc", ".docx", ".zip", *RELAXED_DOCUMENT_EXTENSIONS}
 ALLOWED_DOCUMENT_MIMES = {
     "application/pdf",
     "application/msword",
@@ -204,24 +207,37 @@ async def store_uploaded_image(
             detail=f"File too large. Maximum size: {MAX_FILE_SIZE / 1024 / 1024}MB"
         )
 
-    detected_mime = detect_mime_from_content(content, filename)
-    if not detected_mime or detected_mime not in ALLOWED_IMAGE_MIMES:
-        if content_type and content_type.lower() in {m.lower() for m in ALLOWED_IMAGE_MIMES}:
-            detected_mime = content_type.split(";")[0].strip().lower()
-            if detected_mime == "image/jpg":
-                detected_mime = "image/jpeg"
-        else:
-            logger.warning(f"Image upload rejected: len={len(content)}, content_type={content_type}, filename={filename}, first_bytes={content[:16].hex()}")
+    handler, file_ext = image_convert_service.classify_upload(content, filename or "")
+    if handler == "reject" or not file_ext:
+        logger.warning(
+            f"Image upload rejected: len={len(content)}, content_type={content_type}, "
+            f"filename={filename}, first_bytes={content[:16].hex()}"
+        )
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid file type. Allowed: {', '.join(sorted(ALLOWED_IMAGE_EXTENSIONS))} "
+            "plus TIFF, BMP, HEIC, AVIF, PSD, Illustrator, EPS, and camera RAW"
+        )
+    if handler == "magick":
+        try:
+            content, file_ext = await run_in_threadpool(image_convert_service.convert_with_imagemagick, content)
+        except image_convert_service.MagickUnavailable as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            logger.warning(f"ImageMagick conversion failed for {filename}: {exc}")
             raise HTTPException(
                 status_code=400,
-                detail=f"Invalid file type. Allowed: {', '.join(ALLOWED_IMAGE_EXTENSIONS)}"
-            )
-
-    file_ext = MIME_TO_IMAGE_EXT.get(detected_mime)
-    if not file_ext:
-        file_ext = Path(sanitize_filename(filename or "image")).suffix.lower()
-    if file_ext not in ALLOWED_IMAGE_EXTENSIONS:
-        file_ext = ".png"
+                detail="Could not convert this file. Export a JPEG or PNG and upload that."
+            ) from exc
+    elif handler == "illustrator":
+        try:
+            content, file_ext = await run_in_threadpool(image_convert_service.rasterize_illustrator, content)
+        except Exception as exc:
+            logger.warning(f"Illustrator rasterize failed for {filename}: {exc}")
+            raise HTTPException(
+                status_code=400,
+                detail="Could not read this Illustrator file. Export a JPEG or PNG and upload that."
+            ) from exc
 
     subfolder = sanitize_subfolder(subfolder)
     base_name = stored_base_name(base_name or filename or "image")
@@ -252,7 +268,7 @@ async def store_uploaded_document(
     if file_ext not in ALLOWED_DOCUMENT_EXTENSIONS:
         raise HTTPException(
             status_code=400,
-            detail=f"Invalid file type. Allowed: {', '.join(ALLOWED_DOCUMENT_EXTENSIONS)}"
+            detail=f"Invalid file type. Allowed: {', '.join(sorted(ALLOWED_DOCUMENT_EXTENSIONS))}"
         )
     max_size = MAX_PDF_SIZE if file_ext == ".pdf" else MAX_FILE_SIZE
     if len(content) > max_size:
@@ -260,8 +276,11 @@ async def store_uploaded_document(
             status_code=400,
             detail=f"File too large. Maximum size: {max_size / 1024 / 1024}MB"
         )
-    # Validate MIME type matches extension (prevent file type spoofing)
-    if not validate_mime_type(content, ALLOWED_DOCUMENT_MIMES, sanitized_filename):
+    # PDF, Word, and ZIP are checked against their magic bytes. CAD and
+    # spreadsheet originals have no shared signature, so the extension is enough.
+    if file_ext not in RELAXED_DOCUMENT_EXTENSIONS and not validate_mime_type(
+        content, ALLOWED_DOCUMENT_MIMES, sanitized_filename
+    ):
         raise HTTPException(status_code=400, detail="File content does not match declared file type")
 
     subfolder = sanitize_subfolder(subfolder)

@@ -7,12 +7,13 @@ import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
 import PaginationBar from '../PaginationBar';
 import MediaDetailPanel from '../media/MediaDetailPanel';
 import ImageEditor from '../media/editor/ImageEditor';
-import { DOC_KIND_LABELS, errorMessage, formatDate, formatSize, isEditableImage, usageSummary } from '../media/mediaFormat';
+import { DOC_KIND_LABELS, DOCUMENT_ACCEPT, DOCUMENT_NAME_RE, errorMessage, formatDate, formatSize, isEditableImage, usageSummary } from '../media/mediaFormat';
 import { useToast } from '../../../contexts/ToastContext';
 import { useAdminPermissions, PERMISSIONS } from '../../../hooks/useAdminPermissions';
 import { deleteMediaFiles, listMedia } from '../../../services/mediaManagerService';
 import { uploadDocument } from '../../../services/documentLibraryService';
 import { uploadImage } from '../../../utils/imageUpload';
+import { IMAGE_ACCEPT, likelyNeedsConversion, looksLikeImage } from '../../../utils/prepareImage';
 import { resolveImageUrl } from '../../../utils/apiHelpers';
 import { useSetUrlParams, useUrlState } from '../../../hooks/useUrlState';
 import DocumentCover from '../media/DocumentCover';
@@ -45,7 +46,7 @@ const SELECT =
 const CHECKER =
   'bg-dark-900 bg-[length:16px_16px] bg-[linear-gradient(45deg,#1f1f1f_25%,transparent_25%),linear-gradient(-45deg,#1f1f1f_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#1f1f1f_75%),linear-gradient(-45deg,transparent_75%,#1f1f1f_75%)]';
 
-const DOCUMENT_TYPES = /\.(pdf|docx?|zip)$/i;
+const DOCUMENT_TYPES = DOCUMENT_NAME_RE;
 
 const VIEW_KEY = 'admin.media.view';
 const readView = () => {
@@ -250,17 +251,25 @@ export default function MediaManager() {
   // ---- uploads ----------------------------------------------------------------
   const handleFiles = async (fileList) => {
     const files = Array.from(fileList || []).filter((f) =>
-      kind === 'image' ? f.type.startsWith('image/') : DOCUMENT_TYPES.test(f.name));
+      kind === 'image' ? looksLikeImage(f) : DOCUMENT_TYPES.test(f.name));
     if (!files.length) {
-      toast.warning(kind === 'image' ? 'Drop image files here' : 'Drop PDF, Word or ZIP files here');
+      toast.warning(kind === 'image' ? 'Drop an image, Photoshop, TIFF, HEIC, or RAW file here' : 'Drop a PDF, Word, spreadsheet, CAD, or ZIP file here');
       return;
     }
-    const batch = files.map((file) => ({ id: `${file.name}-${Math.random()}`, name: file.name, status: 'uploading' }));
+    const batch = files.map((file) => ({
+      id: `${file.name}-${Math.random()}`,
+      name: file.name,
+      status: kind === 'image' && likelyNeedsConversion(file) ? 'converting' : 'uploading',
+    }));
     setUploads((prev) => [...batch, ...prev]);
     let done = 0;
     await Promise.all(files.map(async (file, idx) => {
       try {
-        if (kind === 'image') await uploadImage(file, uploadFolder);
+        if (kind === 'image') {
+          await uploadImage(file, uploadFolder, {
+            onStatus: (status) => setUploads((prev) => prev.map((u) => (u.id === batch[idx].id ? { ...u, status } : u))),
+          });
+        }
         else await uploadDocument(file, uploadFolder);
         done += 1;
         setUploads((prev) => prev.filter((u) => u.id !== batch[idx].id));
@@ -323,7 +332,9 @@ export default function MediaManager() {
   const folderOptions = data?.folders || [];
   const typeOptions = data?.types || [];
   const kindOptions = data?.kinds || [];
-  const activeUploads = uploads.filter((u) => u.status === 'uploading').length;
+  const convertingCount = uploads.filter((u) => u.status === 'converting').length;
+  const uploadingCount = uploads.filter((u) => u.status === 'uploading').length;
+  const activeUploads = convertingCount + uploadingCount;
   const failedUploads = uploads.filter((u) => u.status === 'error');
 
   return (
@@ -360,7 +371,7 @@ export default function MediaManager() {
               ref={fileInput}
               type="file"
               multiple
-              accept={kind === 'image' ? 'image/*' : '.pdf,.doc,.docx,.zip'}
+              accept={kind === 'image' ? IMAGE_ACCEPT : DOCUMENT_ACCEPT}
               className="sr-only"
               tabIndex={-1}
               onChange={(e) => {
@@ -463,7 +474,8 @@ export default function MediaManager() {
       {/* Upload status */}
       {(activeUploads > 0 || failedUploads.length > 0) && (
         <div className="space-y-1 rounded-lg border border-dark-600 bg-dark-800/60 px-3 py-2 text-xs" aria-live="polite">
-          {activeUploads > 0 && <p className="flex items-center gap-2 text-dark-100"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Uploading {activeUploads} file{activeUploads === 1 ? '' : 's'}…</p>}
+          {convertingCount > 0 && <p className="flex items-center gap-2 text-dark-100"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Converting {convertingCount} file{convertingCount === 1 ? '' : 's'}…</p>}
+          {uploadingCount > 0 && <p className="flex items-center gap-2 text-dark-100"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Uploading {uploadingCount} file{uploadingCount === 1 ? '' : 's'}…</p>}
           {failedUploads.map((u) => (
             <p key={u.id} className="flex items-center gap-2 text-red-300">
               <span className="flex-1">{u.name}: {u.error}</span>

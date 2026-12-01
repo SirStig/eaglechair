@@ -7,36 +7,46 @@
 
 import { api } from '../config/apiClient';
 import logger from './logger';
+import {
+  prepareImageFile,
+  routeImageFile,
+  TOO_LARGE_MESSAGE,
+  UNSUPPORTED_MESSAGE,
+  UPLOAD_MAX_BYTES,
+} from './prepareImage';
 
 const CONTEXT = 'ImageUpload';
 
 const UPLOAD_DIR = '/uploads/images';
 
-export const uploadImage = async (file, subfolder = 'general') => {
+export const uploadImage = async (file, subfolder = 'general', { onStatus } = {}) => {
   try {
     logger.info(CONTEXT, `Uploading image: ${file.name} to ${subfolder}`);
 
-    if (!file.type.startsWith('image/')) {
-      throw new Error('File must be an image');
-    }
+    const route = await routeImageFile(file);
+    if (route === 'reject') throw new Error(UNSUPPORTED_MESSAGE);
+    if (route === 'too-large') throw new Error(TOO_LARGE_MESSAGE);
 
-    const maxSize = 50 * 1024 * 1024;
-    if (file.size > maxSize) {
-      throw new Error('Image size must be less than 50MB');
+    let payload = file;
+    if (route !== 'passthrough' && route !== 'original') {
+      onStatus?.('converting');
+      payload = await prepareImageFile(file);
     }
+    if (payload.size > UPLOAD_MAX_BYTES) {
+      throw new Error(payload === file ? 'Image size must be less than 50MB' : TOO_LARGE_MESSAGE);
+    }
+    onStatus?.('uploading');
 
-    // Upload the file untouched: the server keeps the full-resolution original
-    // and generates every smaller rendition (see backend media_service), so
-    // shrinking or re-encoding it here would only lose resolution and colour.
-    const payload = file;
-    const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    // Web-safe files stay untouched: the server keeps the full-resolution
+    // original and writes the WebP sizes. Other formats were flattened above.
+    const extension = payload.name.split('.').pop()?.toLowerCase() || 'jpg';
 
     const timestamp = Date.now();
     const randomStr = Math.random().toString(36).substring(2, 8);
     const filename = `${timestamp}-${randomStr}.${extension}`;
 
     const formData = new FormData();
-    formData.append('file', payload);
+    formData.append('file', payload, payload.name);
     formData.append('subfolder', subfolder);
     formData.append('filename', filename);
 

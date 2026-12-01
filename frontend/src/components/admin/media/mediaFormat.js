@@ -43,6 +43,9 @@ export const errorMessage = (err, fallback) => err?.data?.message || err?.data?.
 /** Images the built-in editor can open */
 export const isEditableImage = (url = '') => /\.(jpe?g|png|webp)$/i.test(url.split('?')[0]);
 
+export const DOCUMENT_ACCEPT = '.pdf,.doc,.docx,.zip,.dwg,.dxf,.skp,.rfa,.xls,.xlsx,.csv';
+export const DOCUMENT_NAME_RE = /\.(pdf|docx?|zip|dwg|dxf|skp|rfa|xlsx?|csv)$/i;
+
 export const DOC_KIND_LABELS = {
   pdf: 'PDF',
   word: 'Word',

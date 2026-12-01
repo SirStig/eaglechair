@@ -85,6 +85,15 @@ def test_non_web_formats_are_converted_at_full_resolution(tmp_path):
     assert path.suffix == ".jpg"
     with Image.open(path) as img:
         assert img.size == (3000, 2000)
+    assert (tmp_path / "scan.w640.webp").is_file()
+
+    bmp = io.BytesIO()
+    Image.new("RGB", (640, 480), (1, 2, 3)).save(bmp, format="BMP")
+    bmp_path, _ = media_service.store_image(bmp.getvalue(), tmp_path, "bitmap", ".bmp")
+    assert bmp_path.suffix == ".jpg"
+    with Image.open(bmp_path) as img:
+        assert img.size == (640, 480)
+    assert (tmp_path / "bitmap.w320.webp").is_file()
 
 
 def test_undecodable_and_vector_files_are_stored_untouched(tmp_path):

@@ -18,11 +18,11 @@ const KIND_INFO = {
   pdf: { label: 'PDF', icon: FileText, accept: ['.pdf', 'application/pdf'] },
   word: { label: 'Word', icon: FileText, accept: ['.doc', '.docx'] },
   zip: { label: 'ZIP', icon: FileArchive, accept: ['.zip'] },
-  cad: { label: 'CAD', icon: File, accept: [] },
-  spreadsheet: { label: 'Spreadsheet', icon: FileSpreadsheet, accept: [] },
+  cad: { label: 'CAD', icon: File, accept: ['.dwg', '.dxf', '.skp', '.rfa'] },
+  spreadsheet: { label: 'Spreadsheet', icon: FileSpreadsheet, accept: ['.xls', '.xlsx', '.csv'] },
   other: { label: 'Other', icon: File, accept: [] },
 };
-const UPLOADABLE = /\.(pdf|docx?|zip)$/i;
+const UPLOADABLE = /\.(pdf|docx?|zip|dwg|dxf|skp|rfa|xlsx?|csv)$/i;
 
 const extensionOf = (name = '') => (name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toUpperCase();
 
@@ -91,7 +91,7 @@ const DocumentLibraryModal = ({
   const allowedKinds = useMemo(() => (kinds?.length ? kinds : null), [kinds]);
   const lockedKind = allowedKinds?.length === 1 ? allowedKinds[0] : '';
   const acceptAttr = useMemo(
-    () => (allowedKinds || ['pdf', 'word', 'zip']).flatMap((k) => KIND_INFO[k]?.accept || []).join(','),
+    () => (allowedKinds || ['pdf', 'word', 'zip', 'cad', 'spreadsheet']).flatMap((k) => KIND_INFO[k]?.accept || []).join(','),
     [allowedKinds],
   );
   const acceptsFile = useCallback((file) => {
@@ -100,7 +100,7 @@ const DocumentLibraryModal = ({
     const ext = `.${extensionOf(file.name).toLowerCase()}`;
     return allowedKinds.some((k) => KIND_INFO[k]?.accept.includes(ext));
   }, [allowedKinds]);
-  const uploadHint = (allowedKinds || ['pdf', 'word', 'zip']).map((k) => KIND_INFO[k]?.label).filter(Boolean).join(', ');
+  const uploadHint = (allowedKinds || ['pdf', 'word', 'zip', 'cad', 'spreadsheet']).map((k) => KIND_INFO[k]?.label).filter(Boolean).join(', ');
 
   useEffect(() => setMounted(true), []);
 

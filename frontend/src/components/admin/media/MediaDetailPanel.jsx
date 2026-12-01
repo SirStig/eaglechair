@@ -9,7 +9,8 @@ import { resolveFileUrl, resolveImageUrl } from '../../../utils/apiHelpers';
 import {
   deleteMediaFiles, deleteMediaVersion, detachMedia, getMediaDetails, renameMedia, replaceMedia, restoreMediaVersion,
 } from '../../../services/mediaManagerService';
-import { errorMessage, formatDate, formatSize, isEditableImage } from './mediaFormat';
+import { DOCUMENT_ACCEPT, errorMessage, formatDate, formatSize, isEditableImage } from './mediaFormat';
+import { IMAGE_ACCEPT, likelyNeedsConversion, prepareImageFile } from '../../../utils/prepareImage';
 import { FieldError } from '../formFeedback.jsx';
 import { apiErrorText, fieldErrorsFromApi, focusFirstInvalid, invalidInputClass } from '../formFeedback';
 import { fieldLabel, recordLink } from './recordLinks';
@@ -127,11 +128,26 @@ export default function MediaDetailPanel({ kind, url, onClose, onChanged, onEdit
 
   const recordCount = (n) => `${n} record${n === 1 ? '' : 's'}`;
 
-  const onReplaceFile = (file) => act('replace', async () => {
+  const finishReplace = (file) => act('replace', async () => {
     const res = await replaceMedia(kind, data.url, file);
     toast.success(`Replaced. ${res.updated?.length ? `${recordCount(res.updated.length)} now use the new file.` : 'Nothing was using it yet.'}`);
     onChanged({ type: 'replaced', url: data.url, newUrl: res.url });
   });
+
+  const onReplaceFile = async (file) => {
+    if (kind !== 'image' || !likelyNeedsConversion(file)) {
+      finishReplace(file);
+      return;
+    }
+    setBusy('converting');
+    try {
+      const prepared = await prepareImageFile(file);
+      finishReplace(prepared);
+    } catch (err) {
+      setBusy(null);
+      toast.error(errorMessage(err, 'Could not convert that file'));
+    }
+  };
 
   const renameFile = async () => {
     setBusy('rename');
@@ -263,14 +279,14 @@ export default function MediaDetailPanel({ kind, url, onClose, onChanged, onEdit
                 {canEdit && (
                   <>
                     <button type="button" onClick={() => replaceInput.current?.click()} disabled={Boolean(busy)} className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-dark-600 px-3 text-sm font-medium text-dark-50 hover:bg-dark-500 disabled:opacity-50">
-                      {busy === 'replace' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Replace className="h-4 w-4" />} Upload replacement
+                      {busy === 'replace' || busy === 'converting' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Replace className="h-4 w-4" />} {busy === 'converting' ? 'Converting…' : 'Upload replacement'}
                     </button>
                     <input
                       ref={replaceInput}
                       type="file"
                       className="sr-only"
                       tabIndex={-1}
-                      accept={kind === 'image' ? 'image/*' : '.pdf,.doc,.docx,.zip'}
+                      accept={kind === 'image' ? IMAGE_ACCEPT : DOCUMENT_ACCEPT}
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         e.target.value = '';
