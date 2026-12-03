@@ -1,5 +1,5 @@
 /**
- * Second check on links the site guide receives (the server checks first).
+ * Second check on links Eagle Chair chat receives (the server checks first).
  * Only same-origin site routes, our own files, tel: and mailto: survive.
  * Anything else is dropped, never rendered as a fallback href.
  */

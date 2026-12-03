@@ -49,7 +49,7 @@ router.include_router(cms_admin.router)
 # Include anonymous site analytics ingest
 router.include_router(analytics.router)
 
-# Public site guide (template-only chat; separate from the admin assistant)
+# Eagle Bot: public site chat (template-only replies; separate from the admin assistant)
 router.include_router(support_chat.router)
 
 # Include SEO routes (sitemap, meta tags)

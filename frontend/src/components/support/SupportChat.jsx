@@ -1,17 +1,18 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
-import { MessageSquare } from 'lucide-react';
 import { useSupportChat } from './supportChatContext';
+import { EAGLE_MARK, launcherBottom } from './brand';
 
-// The panel loads on first open, so visitors who never use the guide only
+// The panel loads on first open, so visitors who never use Eagle Bot only
 // download the launcher
 const SupportChatPanel = lazy(() => import('./SupportChatPanel'));
 
 /**
- * Quiet launcher: never opens itself, no sound, no greeting bubble.
- * 44px+ target, inset from the safe area and clear of the bottom edge.
+ * Eagle Bot launcher: never opens itself, no sound, no greeting
+ * bubble. 44px+ target, inset from the safe area and clear of the bottom edge
+ * (and of the admin page-editing toolbar when it's showing).
  */
 const SupportChat = () => {
-  const { isOpen, open, close } = useSupportChat();
+  const { isOpen, open, close, lift } = useSupportChat();
   const launcherRef = useRef(null);
   const wasOpen = useRef(false);
 
@@ -28,11 +29,15 @@ const SupportChat = () => {
         type="button"
         onClick={isOpen ? close : open}
         aria-expanded={isOpen}
-        aria-controls="site-guide-panel"
-        className={`fixed z-40 right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] min-h-11 min-w-11 inline-flex items-center gap-2 rounded-full border border-dark-400 bg-dark-700/95 px-4 py-2.5 text-sm font-medium text-dark-50 shadow-lg shadow-black/30 backdrop-blur transition-colors hover:border-primary-500/60 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${isOpen ? 'max-md:hidden' : ''}`}
+        aria-controls="eagle-chair-chat"
+        aria-label={isOpen ? 'Close Eagle Bot' : 'Ask Eagle Bot, Eagle Chair\'s automated assistant'}
+        style={{ bottom: launcherBottom(lift) }}
+        className={`fixed z-40 right-[max(1rem,env(safe-area-inset-right))] min-h-11 min-w-11 inline-flex items-center gap-2.5 rounded-full border border-stone-200 bg-white py-1.5 pl-1.5 pr-4 text-sm font-semibold text-stone-900 shadow-lg shadow-black/30 transition-colors hover:border-primary-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 print:hidden ${isOpen ? 'max-md:hidden' : ''}`}
       >
-        <MessageSquare className="h-4 w-4 text-primary-500" aria-hidden="true" />
-        <span>{isOpen ? 'Close guide' : 'Site guide'}</span>
+        <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary-500 p-1.5" aria-hidden="true">
+          <img src={EAGLE_MARK} alt="" className="h-full w-full object-contain" />
+        </span>
+        <span>{isOpen ? 'Close Eagle Bot' : 'Ask Eagle Bot'}</span>
       </button>
       {isOpen && (
         <Suspense fallback={null}>

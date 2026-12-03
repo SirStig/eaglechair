@@ -61,9 +61,9 @@ const Layout = () => {
     }
   };
 
-  // The site guide's provider lives here: Layout stays mounted across public
+  // Eagle Chair chat's provider lives here: Layout stays mounted across public
   // routes, so the thread survives following a product link. Admin and auth
-  // pages render outside Layout and never show the guide.
+  // pages render outside Layout and never show the chat.
   return (
     <SupportChatProvider isMobileMenuOpen={isMobileMenuOpen}>
     <div className="flex flex-col min-h-screen bg-dark-800">

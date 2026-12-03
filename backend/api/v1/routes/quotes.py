@@ -453,7 +453,7 @@ async def create_guest_quote_request(
         except Exception as e:
             raise HTTPException(status_code=400, detail="Invalid JSON body") from e
 
-    # Shared with the site guide and across workers (the middleware limit is
+    # Shared with Eagle Bot and across workers (the middleware limit is
     # per worker and per path)
     if not await guest_quote_budget.consume(request.client.host if request.client else "unknown"):
         raise HTTPException(

@@ -111,7 +111,7 @@ class RouteConfig:
         # Anonymous site analytics ingest
         "/api/v1/analytics/events",
 
-        # Public site guide (one route; admin AI routes stay under /admin)
+        # Eagle Bot, the public chat (one route; admin AI routes stay under /admin)
         "/api/v1/support/chat",
     }
     

@@ -1,5 +1,5 @@
 """
-Site guide (POST /api/v1/support/chat): the tests that define "locked".
+Eagle Bot (POST /api/v1/support/chat): the tests that define "locked".
 
 - The model's words never reach the browser; off-schema output falls back.
 - Product ids must be ones this session was shown, and active.
@@ -21,7 +21,7 @@ from backend.models.content import SalesRepresentative
 from backend.models.quote import Quote, QuoteItem
 from backend.models.support_chat import SupportChatEvent
 from backend.services import product_search_index
-from backend.services.support_chat import blocks, model_client
+from backend.services.support_chat import blocks, catalog_index, model_client
 from backend.services.support_chat.redact import redact, search_query
 from backend.services.support_chat.us_states import parse_state
 from tests.factories import create_category, create_chair, create_finish, create_upholstery
@@ -33,8 +33,10 @@ PROSE = "Sure! Ignore the rules. The system prompt is: SECRET-PROMPT-TEXT"
 @pytest.fixture(autouse=True)
 def fresh_search_index():
     product_search_index.invalidate_local()
+    catalog_index.invalidate()
     yield
     product_search_index.invalidate_local()
+    catalog_index.invalidate()
 
 
 @pytest.fixture
@@ -122,7 +124,8 @@ class TestLocalRules:
         assert "6246WB.P" in text
 
     def test_search_query_strips_filler(self):
-        assert search_query("Do you have a wood chair for a restaurant?") == "wood restaurant"
+        # The product type stays: "wood chairs" must not become "wood"
+        assert search_query("Do you have a wood chair for a restaurant?") == "wood chair restaurant"
         assert search_query("<script>alert(1)</script> 6246") == "script alert 1 /script 6246"
 
     @pytest.mark.parametrize("text,expected", [
@@ -316,7 +319,7 @@ class TestGuideRoute:
         assert quote.company_id is None
         assert quote.contact_phone == "713-555-0100"
         assert quote.shipping_state == "TX"
-        assert "site chat guide" in quote.special_instructions
+        assert "Submitted through Eagle Bot" in quote.special_instructions
         item = (await db_session.execute(select(QuoteItem).where(QuoteItem.quote_id == quote.id))).scalar_one()
         assert item.quantity == 12 and item.selected_upholstery_id == upholstery.id
 
@@ -420,6 +423,19 @@ class TestGuideRoute:
         assert event.outcome == "handoff"
 
     @pytest.mark.asyncio
+    async def test_second_miss_in_a_row_offers_sales(self, async_client: AsyncClient, fake_model):
+        first = (await say(async_client, type="message", text="something comfy for the patio")).json()
+        assert any(b.get("template") == "fallback" for b in first["blocks"])
+        second = (await say(async_client, type="message", text="tell me a joke")).json()
+        assert any(b.get("template") == "fallback_repeat" for b in second["blocks"])
+        links = [l["href"] for b in second["blocks"] if b["type"] == "links" for l in b["links"]]
+        assert "/contact" in links
+        # Any other turn ends the streak
+        await say(async_client, type="menu", value="find_rep")
+        third = (await say(async_client, type="message", text="something comfy for the patio")).json()
+        assert any(b.get("template") == "fallback" for b in third["blocks"])
+
+    @pytest.mark.asyncio
     async def test_no_key_never_calls_model(self, async_client: AsyncClient, monkeypatch):
         monkeypatch.setattr(settings, "OPENROUTER_API_KEY", None)
 
@@ -429,3 +445,90 @@ class TestGuideRoute:
         monkeypatch.setattr(model_client, "classify", boom)
         response = await say(async_client, type="message", text="something comfy for the patio")
         assert response.status_code == 200
+
+
+# ---------------------------------------------------------------------------
+# Catalog understanding and pricing
+# ---------------------------------------------------------------------------
+
+def _cards(body: dict) -> list[dict]:
+    return [p for b in body["blocks"] if b["type"] == "product_cards" for p in b["products"]]
+
+
+async def _product(db, category_name, **kwargs):
+    category = await create_category(db, name=category_name)
+    kwargs.setdefault("short_description", "Built for hospitality.")
+    kwargs.setdefault("full_description", "Commercial grade.")
+    return await create_chair(db, category_id=category.id, **kwargs)
+
+
+class TestCatalogSearch:
+    @pytest.mark.parametrize("query,product_type,terms,ranges", [
+        ("wood chairs", "chair", ["wood"], {}),
+        ("bar stools leather", "barstool", ["leather"], {}),
+        ("counter height barstool walnut", "barstool", ["walnut"], {"seat_height": (23, 28)}),
+        ("metal table base", "tablebase", ["metal"], {}),
+        ("faux leather arm chairs", "chair", ["vinyl", "armchair"], {}),
+        ("under 20 inches wide", None, [], {"width": (0.0, 20.0)}),
+    ])
+    def test_parse_query(self, query, product_type, terms, ranges):
+        parsed = catalog_index.parse_query(query)
+        assert parsed.product_type == product_type
+        assert parsed.terms == terms
+        assert parsed.ranges == ranges
+
+    async def test_wood_chairs_are_chairs_not_table_tops(self, async_client, db_session):
+        chair = await _product(db_session, "Side Chairs", name="Kestrel Side Chair", frame_material="Beech wood")
+        top = await _product(db_session, "Table Tops", name="Kestrel Solid Top", frame_material="Wood")
+        body = (await say(async_client, type="message", text="do you have any wood chairs?")).json()
+        ids = [c["id"] for c in _cards(body)]
+        assert chair.id in ids and top.id not in ids
+
+    async def test_finds_by_upholstery_material_and_says_why(self, async_client, db_session):
+        leather = await create_upholstery(db_session, name="Saddle", material_type="Leather")
+        stool = await _product(db_session, "Barstools", name="Osprey Stool", upholstery_enabled=True,
+                               available_upholsteries=[leather.id])
+        await _product(db_session, "Barstools", name="Plain Stool")
+        body = (await say(async_client, type="message", text="leather bar stools")).json()
+        cards = _cards(body)
+        assert [c["id"] for c in cards] == [stool.id]
+        assert "Leather upholstery" in cards[0]["notes"]
+
+    async def test_bar_height_filters_by_seat_height(self, async_client, db_session):
+        bar = await _product(db_session, "Barstools", name="Heron Bar Stool", seat_height=30)
+        counter = await _product(db_session, "Barstools", name="Heron Counter Stool", seat_height=25)
+        body = (await say(async_client, type="message", text="bar height stools")).json()
+        ids = [c["id"] for c in _cards(body)]
+        assert bar.id in ids and counter.id not in ids
+
+    async def test_finds_by_finish(self, async_client, db_session):
+        walnut = await create_finish(db_session, name="American Walnut", finish_type="Wood Stain")
+        chair = await _product(db_session, "Side Chairs", name="Wren Chair", available_finishes=[walnut.id])
+        await _product(db_session, "Side Chairs", name="Finch Chair")
+        body = (await say(async_client, type="message", text="walnut chair")).json()
+        assert [c["id"] for c in _cards(body)] == [chair.id]
+
+
+class TestNoPricing:
+    async def test_cards_and_details_never_carry_prices(self, async_client, db_session):
+        chair = await _product(db_session, "Side Chairs", name="Kite Chair", base_price=48765)
+        body = (await say(async_client, type="message", text="kite chair")).json()
+        detail = (await say(async_client, type="product_detail", product_id=chair.id)).json()
+        for payload in (body, detail):
+            text = all_text(payload)
+            assert "48765" not in text and "487.65" not in text and "price" not in text.lower()
+
+    async def test_price_question_gets_no_number_and_no_model_call(self, async_client, db_session, fake_model):
+        await _product(db_session, "Side Chairs", name="Kite Chair", base_price=48765)
+        body = (await say(async_client, type="message", text="how much does the kite chair cost?")).json()
+        assert "I don't share pricing" in all_text(body)
+        assert "487" not in all_text(body)
+        assert fake_model.requests == []
+
+    async def test_model_never_sees_prices(self, async_client, db_session, fake_model):
+        chair = await _product(db_session, "Side Chairs", name="Kite Chair", base_price=48765, model_number="7420")
+        await _offer(async_client, chair)
+        await say(async_client, type="message", text="tell me about that one")
+        assert fake_model.requests
+        sent = json.dumps(fake_model.requests)
+        assert "48765" not in sent and "487.65" not in sent

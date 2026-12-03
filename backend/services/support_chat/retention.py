@@ -1,4 +1,4 @@
-"""Daily purge of site guide events past SUPPORT_CHAT_EVENT_RETENTION_DAYS."""
+"""Daily purge of Eagle Bot events past SUPPORT_CHAT_EVENT_RETENTION_DAYS."""
 
 import asyncio
 import logging

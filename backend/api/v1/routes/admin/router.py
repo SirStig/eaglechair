@@ -99,4 +99,4 @@ router.include_router(material_sources.router, prefix="/material-sources", tags=
 router.include_router(emails.router, prefix="/emails", tags=["Admin - Email Templates"])
 router.include_router(inquiries.router, prefix="/inquiries", tags=["Admin - Inquiries"])
 router.include_router(ai_chat.router, prefix="/ai", tags=["Admin - AI Chat"])
-router.include_router(support_chat.router, prefix="/support-chat", tags=["Admin - Site Guide"])
+router.include_router(support_chat.router, prefix="/support-chat", tags=["Admin - Eagle Bot"])

@@ -1,5 +1,5 @@
 """
-The guide's state machine.
+Eagle Bot's state machine.
 
 Buttons, the state picker and quote fields are handled here without a model.
 Only free text that local rules can't place is sent to the model, and its
@@ -21,8 +21,8 @@ from backend.core.config import settings
 from backend.core.ephemeral_store import ephemeral_store
 from backend.core.exceptions import ResourceNotFoundError, ValidationError
 from backend.models.support_chat import SupportChatOutcome
-from backend.services.support_chat import blocks, model_client, tools
-from backend.services.support_chat import session as sess
+from backend.services.support_chat import catalog_index, blocks, model_client, tools
+from backend.services.support_chat import catalog_index, session as sess
 from backend.services.support_chat.redact import clean_text, redact, search_query
 from backend.services.support_chat.slots import (
     MAX_ITEM_NOTES,
@@ -50,6 +50,7 @@ _OUT_OF_SCOPE = re.compile(
     re.I,
 )
 _REP = re.compile(r"\b(reps?|representatives?|sales ?(person|people|man|woman)|territory|who covers|dealer)\b", re.I)
+_PRICE = re.compile(r"(\$|\b(price[sd]?|pricing|cost[s]?|how much|msrp|list price|discount|cheap(er|est)?|budget)\b)", re.I)
 _QUOTE = re.compile(r"\b(quote|quotation|estimate|bid|rfq)\b", re.I)
 _MODEL_NUMBER = re.compile(r"\b\d{3,5}[A-Za-z]{0,4}(?:[.\-][A-Za-z0-9]{1,4})?\b")
 
@@ -161,7 +162,7 @@ def prompt_for_state(ctx: Context, turn: Turn) -> None:
     state = data["state"]
     if state == "search":
         turn.blocks.append(blocks.text("ask_product"))
-        turn.input = {"mode": "text", "placeholder": "Model number, name or style"}
+        turn.input = {"mode": "text", "placeholder": "Type, material, finish, size or model number"}
     elif state == "rep":
         turn.blocks.append(blocks.text("ask_state"))
         turn.input = _state_input()
@@ -176,13 +177,13 @@ def prompt_for_state(ctx: Context, turn: Turn) -> None:
             ]))
         else:
             turn.blocks.append(blocks.text("quote_start"))
-        turn.input = {"mode": "text", "placeholder": "Model number, name or style"}
+        turn.input = {"mode": "text", "placeholder": "Type, material, finish, size or model number"}
     elif state == "field":
         slot = next_missing(data["quote"]["fields"])
         if slot is None:
             data["state"] = "review"
             return prompt_for_state(ctx, turn)
-        turn.blocks.append(blocks.text("ask_field_optional" if slot.optional else "ask_field", label=slot.label))
+        turn.blocks.append(blocks.text("ask_field", question=slot.question))
         options = [blocks.choice("skip", {"type": "skip"})] if slot.optional else []
         options.append(blocks.choice("cancel_quote", {"type": "cancel"}, tone="quiet"))
         turn.blocks.append(blocks.choices(options))
@@ -194,7 +195,7 @@ def prompt_for_state(ctx: Context, turn: Turn) -> None:
         turn.input = {"mode": "none"}
     else:  # menu / done
         turn.blocks.append(blocks.menu_choices())
-        turn.input = {"mode": "text", "placeholder": "Ask about a chair, a rep or a quote"}
+        turn.input = {"mode": "text", "placeholder": "Search products, find a rep, or start a quote"}
 
 
 def _menu(ctx: Context, turn: Turn, template: str = "menu_again", **values) -> None:
@@ -220,7 +221,7 @@ async def _do_search(ctx: Context, turn: Turn, query: str, show_empty: bool = Tr
     turn.tool = "search_products"
     if not query:
         return False
-    products = await tools.search_products(ctx.db, query)
+    products, notes, parsed, relaxed = await tools.search_products(ctx.db, query)
     if not products and not show_empty:
         turn.track.append({"type": "search", "label": query, "value": 0})
         return False
@@ -229,6 +230,8 @@ async def _do_search(ctx: Context, turn: Turn, query: str, show_empty: bool = Tr
     if not products:
         turn.result = "accepted:no_results"
         turn.blocks.append(blocks.text("search_none", query=query))
+        if parsed.product_type is None and not parsed.model:
+            turn.blocks.append(blocks.text("search_type_hint"))
         turn.blocks.append(blocks.links([
             blocks.link(LABELS["browse_catalog"], "route", "/products"),
             blocks.link(LABELS["spec_library"], "route", "/resources/spec-sheets"),
@@ -236,12 +239,12 @@ async def _do_search(ctx: Context, turn: Turn, query: str, show_empty: bool = Tr
         turn.track.append({"type": "search", "label": query, "value": 0})
         return True
     sess.remember_offered(ctx.data, products)
-    turn.blocks.append(blocks.text("search_results", query=query))
-    turn.blocks.append(tools.product_cards_block(products))
+    turn.blocks.append(blocks.text("search_closest" if relaxed else "search_results", query=query))
+    turn.blocks.append(tools.product_cards_block(products, notes))
     if len(products) >= tools.SEARCH_LIMIT:
         turn.blocks.append(blocks.text("search_more", count=len(products)))
         turn.blocks.append(blocks.links([
-            blocks.link(LABELS["browse_catalog"], "route", f"/search?q={_url_q(query)}"),
+            blocks.link(LABELS["search_catalog"], "route", f"/search?q={_url_q(query)}"),
         ]))
     turn.track.append({"type": "search", "label": query, "value": len(products)})
     _set_outcome(ctx, turn, SupportChatOutcome.SELF_SERVE)
@@ -321,9 +324,29 @@ def _out_of_scope(ctx: Context, turn: Turn) -> None:
     prompt_for_state(ctx, turn)
 
 
+def _pricing(ctx: Context, turn: Turn) -> None:
+    """Eagle Bot never shows or discusses prices; sales quotes them."""
+    turn.intent = "pricing"
+    turn.result = "accepted:pricing"
+    turn.blocks.append(blocks.text("pricing"))
+    if ctx.data["state"] in ("field", "review", "quote"):
+        prompt_for_state(ctx, turn)
+        return
+    turn.blocks.append(blocks.choices([
+        blocks.choice("start_quote", {"type": "menu", "value": "start_quote"}, tone="primary"),
+        blocks.choice("find_rep", {"type": "menu", "value": "find_rep"}),
+    ]))
+
+
 def _fallback(ctx: Context, turn: Turn, reason: str) -> None:
     turn.result = f"fallback:{reason}"
-    turn.blocks.append(blocks.text("fallback"))
+    ctx.data["misses"] = ctx.data.get("misses", 0) + 1
+    if ctx.data["misses"] >= 2:
+        # Second miss in a row: different words, and the way to a person
+        turn.blocks.append(blocks.text("fallback_repeat"))
+        turn.blocks.append(blocks.links([blocks.link(LABELS["contact_page"], "route", "/contact")]))
+    else:
+        turn.blocks.append(blocks.text("fallback"))
     # One plain fallback, then the three jobs. In a quote, stay on its step.
     if ctx.data["state"] in ("field", "review", "quote"):
         prompt_for_state(ctx, turn)
@@ -608,6 +631,9 @@ async def _free_text(ctx: Context, turn: Turn, text: str) -> None:
     if _OUT_OF_SCOPE.search(lowered):
         _out_of_scope(ctx, turn)
         return
+    if _PRICE.search(text):
+        _pricing(ctx, turn)
+        return
     if _REP.search(text) or ctx.data["state"] == "rep":
         code = parse_state(text)
         if code or mentions_non_us(text) or _REP.search(text):
@@ -617,7 +643,11 @@ async def _free_text(ctx: Context, turn: Turn, text: str) -> None:
     if _QUOTE.search(text) and not _MODEL_NUMBER.search(text):
         _start_quote(ctx, turn)
         return
-    if _MODEL_NUMBER.search(text):
+    parsed = catalog_index.parse_query(search_query(text))
+    if _MODEL_NUMBER.search(text) or parsed.product_type or parsed.ranges:
+        # Model numbers, product types ("wood chairs", "booths") and sizes
+        # ("bar height", "under 20 inches wide") are answered from the
+        # catalog directly
         turn.intent = "search_products"
         if await _do_search(ctx, turn, search_query(text), show_empty=False):
             return
@@ -653,9 +683,17 @@ async def _free_text(ctx: Context, turn: Turn, text: str) -> None:
 async def handle(ctx: Context, action: Any) -> Turn:
     """Run one turn. `action` is the validated ChatAction from the route."""
     turn = Turn()
+    turn.intent = action.type
+    await _handle(ctx, action, turn)
+    # _fallback counts misses in a row; anything else ends the streak
+    if not turn.result.startswith("fallback"):
+        ctx.data["misses"] = 0
+    return turn
+
+
+async def _handle(ctx: Context, action: Any, turn: Turn) -> Turn:
     data = ctx.data
     kind = action.type
-    turn.intent = kind
 
     if kind == "open":
         if not data["greeted"]:
@@ -670,7 +708,7 @@ async def handle(ctx: Context, action: Any) -> Turn:
         data["quote"] = {"items": [], "fields": {}}
         data["state"] = "menu"
         data["quote_number"] = None
-        turn.blocks.append(blocks.text("welcome"))
+        turn.blocks.append(blocks.text("restart"))
         prompt_for_state(ctx, turn)
         return turn
 
@@ -682,7 +720,7 @@ async def handle(ctx: Context, action: Any) -> Turn:
                 prompt_for_state(ctx, turn)
             else:
                 turn.blocks.append(blocks.text("ask_product"))
-                turn.input = {"mode": "text", "placeholder": "Model number, name or style"}
+                turn.input = {"mode": "text", "placeholder": "Type, material, finish, size or model number"}
         elif value == "find_rep":
             data["state"] = "rep"
             prompt_for_state(ctx, turn)

@@ -47,7 +47,7 @@ def redact(value: object, limit: int = MAX_MODEL_CHARS) -> str:
 # Filler words: product search needs every word to match, so a sentence
 # ("do you have a wood chair for a restaurant") is cut down to its terms
 _STOPWORDS = frozenset(
-    """a an and any are can chair chairs could do does find for from get have
+    """a an and any are can could do does find for from get have
     help i im i'm in is it looking me my need of on or our please show some
     something that the there these this those to us we want what which with
     would you your got hi hello hey looking like about tell more see""".split()
@@ -60,7 +60,4 @@ def search_query(value: object) -> str:
     text = re.sub(r"\[(email|link|number)\]", " ", text)
     text = re.sub(r"[^A-Za-z0-9 .\-/]", " ", text)
     words = [w for w in text.split() if w.lower().strip(".-/") not in _STOPWORDS]
-    if not words:
-        # "chairs" alone is still a search
-        words = [w for w in text.split() if w.lower() in ("chair", "chairs")][:1]
     return " ".join(words)[:MAX_QUERY_CHARS].strip()

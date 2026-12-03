@@ -1,5 +1,5 @@
 """
-Public site chat guide - API v1
+Eagle Bot (public site chat) - API v1
 
 One route, POST /support/chat. The body is one typed action; the response is
 blocks built from templates and our own records. Session state stays on the
@@ -26,7 +26,7 @@ from backend.services.support_chat.blocks import text as text_block
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/support", tags=["Site Guide"])
+router = APIRouter(prefix="/support", tags=["Eagle Bot"])
 
 ActionType = Literal[
     "open", "reset", "menu", "message", "state", "show_product", "product_detail",
@@ -90,8 +90,8 @@ async def _record(db: AsyncSession, key: str, before: str, action: ChatAction, t
 
 @router.post(
     "/chat",
-    summary="Site guide turn",
-    description="One action in the public site guide. Returns template blocks only.",
+    summary="Eagle Bot turn",
+    description="One action in Eagle Bot, the public site chat. Returns template blocks only.",
 )
 async def chat_turn(
     body: ChatRequest,

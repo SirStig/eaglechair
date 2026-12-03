@@ -1,5 +1,5 @@
 """
-Public site chat guide: audit events
+Eagle Bot (public site chat): audit events
 
 One row per chat turn. Holds reason codes, the chosen action and model
 timing, never contact details: messages are redacted (emails, phone numbers,
@@ -14,7 +14,7 @@ from backend.database.base import Base
 
 class SupportChatOutcome:
     SELF_SERVE = "self_serve"  # product answer, rep card or quote submitted
-    HANDOFF = "handoff"  # contact link used, or a question the guide can't answer
+    HANDOFF = "handoff"  # contact link used, or a question Eagle Bot can't answer
 
 
 class SupportChatEvent(Base):

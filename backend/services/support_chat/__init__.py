@@ -1,1 +1,1 @@
-"""Public site chat guide: template-only replies, allowlisted tools."""
+"""Eagle Bot, the public site chat: template-only replies, allowlisted tools."""

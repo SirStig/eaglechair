@@ -2,17 +2,18 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, ExternalLink, FileText, Mail, Phone, Plus, RotateCcw, X } from 'lucide-react';
 import { useSupportChat } from './supportChatContext';
+import { EAGLE_MARK, launcherBottom } from './brand';
 import { safeHref, safeImage } from './safeLinks';
 import ResponsiveImage from '../ui/ResponsiveImage';
 import SpecSymbols from '../ui/SpecSymbols';
 import useSpecProfile from '../../hooks/useSpecProfile';
 import { getSpecItems } from '../../utils/specSymbols';
-import { formatPrice, resolveImageUrl } from '../../utils/apiHelpers';
+import { resolveImageUrl } from '../../utils/apiHelpers';
 import { useSiteSettings } from '../../hooks/useContent';
 import { salesContact, telHref, mailtoHref } from '../../utils/contactLinks';
 
 /**
- * The site guide panel. Everything here renders server data as text: no
+ * The Eagle Bot panel. Everything here renders server data as text: no
  * HTML from the API, and every link goes through safeHref().
  *
  * Phone (< 768px): a sheet from below the header to the bottom of the visual
@@ -61,7 +62,7 @@ const useKeyboardInset = (enabled) => {
 const GuideLink = ({ link, onNavigate, className = '' }) => {
   const href = safeHref(link?.kind, link?.href);
   if (!href) return null;
-  const base = `inline-flex items-center gap-1.5 rounded-md text-sm text-primary-400 underline-offset-2 hover:text-primary-300 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${className}`;
+  const base = `inline-flex items-center gap-1.5 rounded-md text-sm text-amber-800 underline-offset-2 hover:text-amber-900 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${className}`;
   if (link.kind === 'route') {
     return <Link to={href} className={base} onClick={onNavigate}>{link.label}</Link>;
   }
@@ -82,7 +83,7 @@ const GuideLink = ({ link, onNavigate, className = '' }) => {
 
 const Thumb = ({ src, alt, className }) => {
   const safe = safeImage(src);
-  if (!safe) return <div className={`${className} bg-dark-600`} aria-hidden="true" />;
+  if (!safe) return <div className={`${className} bg-stone-100`} aria-hidden="true" />;
   return (
     <div className={`${className} overflow-hidden bg-white`}>
       <ResponsiveImage src={resolveImageUrl(safe)} alt={alt} sizes="64px" className="h-full w-full object-contain" />
@@ -90,13 +91,10 @@ const Thumb = ({ src, alt, className }) => {
   );
 };
 
-const PriceLine = ({ product }) => (
-  <p className="mt-0.5 text-xs text-dark-100">
-    {[
-      product.model_number,
-      product.list_price_cents ? `List ${formatPrice(product.list_price_cents)}` : null,
-      product.lead_time,
-    ].filter(Boolean).join(' · ')}
+// Eagle Bot never shows pricing: model number, category and lead time only
+const MetaLine = ({ product }) => (
+  <p className="mt-0.5 text-xs text-stone-600">
+    {[product.model_number, product.category, product.lead_time].filter(Boolean).join(' · ')}
   </p>
 );
 
@@ -106,7 +104,7 @@ const SpecBox = ({ detail }) => {
   if (!items.length) return null;
   // Catalog spec symbols are black, so they sit on a light inset
   return (
-    <div className="rounded-md bg-cream-50 p-2.5 text-xs">
+    <div className="rounded-md border border-stone-200 bg-white p-2.5 text-xs">
       <SpecSymbols items={items} size="sm" />
     </div>
   );
@@ -121,15 +119,15 @@ const Materials = ({ detail }) => {
     detail.minimum_order_quantity > 1 ? `Minimum order ${detail.minimum_order_quantity}` : null,
   ].filter(Boolean);
   if (!facts.length) return null;
-  return <p className="text-xs text-dark-100">{facts.join(' · ')}</p>;
+  return <p className="text-xs text-stone-600">{facts.join(' · ')}</p>;
 };
 
 const Documents = ({ detail, onHandoff }) => (
   <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
     {(detail.documents || []).map((doc) => <GuideLink key={doc.href} link={doc} />)}
     {/* No CAD library: offer to request files instead of promising them */}
-    <Link to="/contact" onClick={onHandoff} className="text-xs text-dark-200 underline-offset-2 hover:text-dark-50 hover:underline">
-      Need CAD or Revit files? Ask sales
+    <Link to="/contact" onClick={onHandoff} className="text-xs text-stone-500 underline-offset-2 hover:text-stone-900 hover:underline">
+      Need CAD or Revit files? Ask Eagle Chair sales
     </Link>
   </div>
 );
@@ -137,11 +135,11 @@ const Documents = ({ detail, onHandoff }) => (
 const ExpandedDetail = ({ productId }) => {
   const { details, recordHandoff } = useSupportChat();
   const detail = details[productId];
-  if (!detail || detail === 'loading') return <p className="px-3 pb-3 text-xs text-dark-200">Loading details…</p>;
-  if (detail === 'error') return <p className="px-3 pb-3 text-xs text-dark-200">Details aren't available right now.</p>;
+  if (!detail || detail === 'loading') return <p className="p-3 text-xs text-stone-500">Loading details…</p>;
+  if (detail === 'error') return <p className="p-3 text-xs text-stone-500">Details aren't available right now.</p>;
   return (
-    <div className="space-y-2.5 px-3 pb-3">
-      {detail.short_description && <p className="text-xs leading-relaxed text-dark-100">{detail.short_description}</p>}
+    <div className="space-y-2.5 p-3">
+      {detail.short_description && <p className="text-xs leading-relaxed text-stone-600">{detail.short_description}</p>}
       <SpecBox detail={detail} />
       <Materials detail={detail} />
       <Documents detail={detail} onHandoff={recordHandoff} />
@@ -154,61 +152,70 @@ const ProductRow = ({ product, onNavigate }) => {
   const [expanded, setExpanded] = useState(false);
   const panelId = useId();
   const url = safeHref('route', product.url);
+  const meta = [product.model_number, product.category].filter(Boolean).join(' · ');
 
   const toggle = () => {
     if (!expanded) loadDetail(product.id);
     setExpanded((v) => !v);
   };
 
+  const ghost = 'inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-stone-900 hover:bg-stone-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500';
+
   return (
-    <li className="rounded-lg border border-dark-500 bg-dark-700">
+    <li className="overflow-hidden rounded-xl border border-stone-200 bg-stone-50">
       <div className="flex gap-3 p-3">
-        <Thumb src={product.image} alt="" className="h-16 w-16 flex-shrink-0 rounded" />
+        <Thumb src={product.image} alt="" className="h-14 w-14 flex-shrink-0 rounded-md" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-dark-50">{product.name}</p>
-          <PriceLine product={product} />
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={toggle}
-              aria-expanded={expanded}
-              aria-controls={panelId}
-              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-dark-400 px-2 text-xs text-dark-50 hover:border-dark-300"
-            >
-              Details
-              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => openQuickView(product.id)}
-              className="inline-flex min-h-8 items-center rounded-md border border-dark-400 px-2 text-xs text-dark-50 hover:border-dark-300"
-            >
-              Quick view
-            </button>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => send({ type: 'add_item', product_id: product.id, quantity: 1 }, `Add ${product.name} to this quote`)}
-              className="inline-flex min-h-8 items-center gap-1 rounded-md bg-primary-500 px-2 text-xs font-semibold text-dark-900 hover:bg-primary-400 disabled:opacity-50"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Add to this quote
-            </button>
-            {url && (
-              <Link
-                to={url}
-                onClick={onNavigate}
-                className="inline-flex min-h-8 items-center gap-1 px-1 text-xs text-dark-100 underline-offset-2 hover:text-dark-50 hover:underline"
-              >
-                Product page
-                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-              </Link>
-            )}
-          </div>
+          <p className="line-clamp-2 text-sm font-semibold leading-snug text-stone-900" title={product.name}>{product.name}</p>
+          {meta && <p className="mt-0.5 truncate text-xs text-stone-600">{meta}</p>}
+          {product.lead_time && <p className="truncate text-xs text-stone-500">{product.lead_time}</p>}
+          {product.notes?.length > 0 && (
+            <ul className="mt-1.5 flex flex-wrap gap-1" aria-label="Matches">
+              {product.notes.map((note) => (
+                <li key={note} className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900 ring-1 ring-inset ring-amber-200">
+                  {note}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
-      <div id={panelId} hidden={!expanded}>
-        {expanded && <ExpandedDetail productId={product.id} />}
+      <div className="flex items-center gap-0.5 border-t border-stone-200 px-1.5 py-1.5">
+        <button type="button" onClick={toggle} aria-expanded={expanded} aria-controls={panelId} className={ghost}>
+          Details
+          <ChevronDown className={`h-3.5 w-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </button>
+        <button type="button" onClick={() => openQuickView(product.id)} className={ghost}>
+          Quick view
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => send({ type: 'add_item', product_id: product.id, quantity: 1 }, `Add ${product.name} to my quote request`)}
+          className="ml-auto inline-flex h-8 items-center gap-1 rounded-md bg-primary-500 px-2.5 text-xs font-semibold text-dark-900 hover:bg-primary-400 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          Add to quote
+        </button>
+      </div>
+      <div id={panelId} hidden={!expanded} className="border-t border-stone-200">
+        {expanded && (
+          <>
+            <ExpandedDetail productId={product.id} />
+            {url && (
+              <div className="px-3 pb-3">
+                <Link
+                  to={url}
+                  onClick={onNavigate}
+                  className="inline-flex items-center gap-1 text-xs text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline"
+                >
+                  View product page
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </Link>
+              </div>
+            )}
+          </>
+        )}
       </div>
     </li>
   );
@@ -224,17 +231,17 @@ const RepCard = ({ block }) => (
       const tel = safeHref('tel', rep.tel);
       const mail = safeHref('mailto', rep.mailto);
       return (
-        <li key={`${rep.name}-${i}`} className="rounded-lg border border-dark-500 bg-dark-700 p-3">
-          <p className="text-sm font-semibold text-dark-50">{rep.name}</p>
-          <p className="text-xs text-dark-100">{[rep.territory, rep.area].filter(Boolean).join(' · ')}</p>
+        <li key={`${rep.name}-${i}`} className="rounded-lg border border-stone-200 bg-stone-50 p-3">
+          <p className="text-sm font-semibold text-stone-900">{rep.name}</p>
+          <p className="text-xs text-stone-600">{[rep.territory, rep.area].filter(Boolean).join(' · ')}</p>
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {tel && (
-              <a href={tel} className="inline-flex items-center gap-1.5 text-primary-400 hover:text-primary-300">
+              <a href={tel} className="inline-flex items-center gap-1.5 text-amber-800 hover:text-amber-900">
                 <Phone className="h-3.5 w-3.5" aria-hidden="true" />{rep.phone}
               </a>
             )}
             {mail && (
-              <a href={mail} className="inline-flex items-center gap-1.5 text-primary-400 hover:text-primary-300">
+              <a href={mail} className="inline-flex items-center gap-1.5 text-amber-800 hover:text-amber-900">
                 <Mail className="h-3.5 w-3.5" aria-hidden="true" />Email
               </a>
             )}
@@ -253,8 +260,8 @@ const Choices = ({ block, active }) => {
         const tone = choice.tone === 'primary'
           ? 'bg-primary-500 text-dark-900 font-semibold hover:bg-primary-400 border-transparent'
           : choice.tone === 'quiet'
-            ? 'border-transparent text-dark-200 hover:text-dark-50'
-            : 'border-dark-400 text-dark-50 hover:border-primary-500/60';
+            ? 'border-transparent text-stone-500 hover:text-stone-900'
+            : 'border-stone-300 bg-white text-stone-900 hover:border-amber-500 hover:bg-amber-50';
         return (
           <button
             key={`${choice.label}-${i}`}
@@ -275,14 +282,14 @@ const QuoteSummary = ({ block, active }) => {
   const { send, pending } = useSupportChat();
   const fields = Object.values(block.fields || {});
   return (
-    <div className="rounded-lg border border-dark-500 bg-dark-700 p-3 text-sm">
-      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-dark-200">This quote</p>
-      <ul className="divide-y divide-dark-500">
+    <div className="rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm">
+      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-stone-500">Your quote request</p>
+      <ul className="divide-y divide-stone-200">
         {(block.items || []).map((item) => (
           <li key={`${item.index}-${item.product_id}`} className="flex items-start justify-between gap-2 py-1.5">
             <div className="min-w-0">
-              <p className="text-dark-50">{item.quantity} × {item.name}</p>
-              <p className="text-xs text-dark-200">
+              <p className="text-stone-900">{item.quantity} × {item.name}</p>
+              <p className="text-xs text-stone-500">
                 {[item.model_number, item.finish, item.upholstery, item.notes].filter(Boolean).join(' · ')}
               </p>
             </div>
@@ -291,7 +298,7 @@ const QuoteSummary = ({ block, active }) => {
                 type="button"
                 disabled={pending}
                 onClick={() => send({ type: 'remove_item', index: item.index }, `Remove ${item.name}`)}
-                className="min-h-8 flex-shrink-0 rounded px-1.5 text-xs text-dark-200 hover:text-dark-50"
+                className="min-h-8 flex-shrink-0 rounded px-1.5 text-xs text-stone-500 hover:text-stone-900"
               >
                 Remove
               </button>
@@ -300,11 +307,11 @@ const QuoteSummary = ({ block, active }) => {
         ))}
       </ul>
       {fields.length > 0 && (
-        <dl className="mt-2 grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 border-t border-dark-500 pt-2 text-xs">
+        <dl className="mt-2 grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 border-t border-stone-200 pt-2 text-xs">
           {fields.map((f) => (
             <div key={f.label} className="contents">
-              <dt className="text-dark-200">{f.label}</dt>
-              <dd className="break-words text-dark-50">{f.value}</dd>
+              <dt className="text-stone-500">{f.label}</dt>
+              <dd className="break-words text-stone-900">{f.value}</dd>
             </div>
           ))}
         </dl>
@@ -316,7 +323,11 @@ const QuoteSummary = ({ block, active }) => {
 const Block = ({ block, active, onNavigate }) => {
   switch (block?.type) {
     case 'text':
-      return <p className="text-sm leading-relaxed text-dark-50">{block.text}</p>;
+      return (
+        <p className="w-fit max-w-full break-words rounded-2xl rounded-tl-md bg-stone-100 px-3 py-2 text-sm leading-relaxed text-stone-900">
+          {block.text}
+        </p>
+      );
     case 'product_cards':
       return (
         <ul className="space-y-2">
@@ -332,7 +343,8 @@ const Block = ({ block, active, onNavigate }) => {
         </div>
       );
     case 'choices':
-      return <Choices block={block} active={active} />;
+      // Only the latest step's buttons; older ones are no longer valid
+      return active ? <Choices block={block} active /> : null;
     case 'quote_summary':
       return <QuoteSummary block={block} active={active} />;
     default:
@@ -368,18 +380,18 @@ const QuickView = ({ productId, onBack, onNavigate }) => {
     if (finishId) action.finish_id = Number(finishId);
     if (upholsteryId) action.upholstery_id = Number(upholsteryId);
     if (notes.trim()) action.notes = notes.trim().slice(0, 300);
-    const result = await send(action, `Add ${qty} × ${detail.name} to this quote`);
+    const result = await send(action, `Add ${qty} × ${detail.name} to my quote request`);
     if (result) onBack();
   };
 
   return (
-    <section aria-label="Product quick view" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-2 border-b border-dark-500 px-3 py-2">
+    <section aria-label="Product quick view" className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex items-center gap-2 border-b border-stone-200 px-3 py-2">
         <button
           ref={backRef}
           type="button"
           onClick={onBack}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm text-dark-50 hover:bg-dark-600"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm text-stone-900 hover:bg-stone-100"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back
@@ -387,7 +399,7 @@ const QuickView = ({ productId, onBack, onNavigate }) => {
       </div>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4">
         {!ready && (
-          <p className="text-sm text-dark-200">{detail === 'error' ? "Details aren't available right now." : 'Loading…'}</p>
+          <p className="text-sm text-stone-500">{detail === 'error' ? "Details aren't available right now." : 'Loading…'}</p>
         )}
         {ready && (
           <>
@@ -397,22 +409,22 @@ const QuickView = ({ productId, onBack, onNavigate }) => {
               </div>
             )}
             <div>
-              <h3 className="text-base font-semibold text-dark-50">{detail.name}</h3>
-              <PriceLine product={detail} />
+              <h3 className="text-base font-semibold text-stone-900">{detail.name}</h3>
+              <MetaLine product={detail} />
             </div>
-            {detail.short_description && <p className="text-sm leading-relaxed text-dark-100">{detail.short_description}</p>}
+            {detail.short_description && <p className="text-sm leading-relaxed text-stone-600">{detail.short_description}</p>}
             <SpecBox detail={detail} />
             <Materials detail={detail} />
             <Documents detail={detail} onHandoff={recordHandoff} />
 
-            <div className="space-y-2.5 border-t border-dark-500 pt-3">
+            <div className="space-y-2.5 border-t border-stone-200 pt-3">
               {detail.options?.finishes?.length > 0 && (
-                <label className="block text-xs text-dark-100">
+                <label className="block text-xs text-stone-600">
                   Finish (optional)
                   <select
                     value={finishId}
                     onChange={(e) => setFinishId(e.target.value)}
-                    className="mt-1 block min-h-10 w-full rounded-md border border-dark-400 bg-dark-800 px-2 text-sm text-dark-50"
+                    className="mt-1 block min-h-10 w-full rounded-md border border-stone-300 bg-white px-2 text-sm text-stone-900"
                   >
                     <option value="">Decide later</option>
                     {detail.options.finishes.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
@@ -420,19 +432,19 @@ const QuickView = ({ productId, onBack, onNavigate }) => {
                 </label>
               )}
               {detail.options?.upholsteries?.length > 0 && (
-                <label className="block text-xs text-dark-100">
+                <label className="block text-xs text-stone-600">
                   Upholstery (optional)
                   <select
                     value={upholsteryId}
                     onChange={(e) => setUpholsteryId(e.target.value)}
-                    className="mt-1 block min-h-10 w-full rounded-md border border-dark-400 bg-dark-800 px-2 text-sm text-dark-50"
+                    className="mt-1 block min-h-10 w-full rounded-md border border-stone-300 bg-white px-2 text-sm text-stone-900"
                   >
                     <option value="">Decide later</option>
                     {detail.options.upholsteries.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
                   </select>
                 </label>
               )}
-              <label className="block text-xs text-dark-100">
+              <label className="block text-xs text-stone-600">
                 Quantity
                 <input
                   type="number"
@@ -442,17 +454,17 @@ const QuickView = ({ productId, onBack, onNavigate }) => {
                   value={quantity}
                   placeholder={String(minimum)}
                   onChange={(e) => setQuantity(e.target.value)}
-                  className="mt-1 block min-h-10 w-full rounded-md border border-dark-400 bg-dark-800 px-2 text-base text-dark-50 sm:text-sm"
+                  className="mt-1 block min-h-10 w-full rounded-md border border-stone-300 bg-white px-2 text-base text-stone-900 sm:text-sm"
                 />
               </label>
-              <label className="block text-xs text-dark-100">
+              <label className="block text-xs text-stone-600">
                 Notes (optional)
                 <textarea
                   value={notes}
                   maxLength={300}
                   rows={2}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="mt-1 block w-full rounded-md border border-dark-400 bg-dark-800 px-2 py-1.5 text-base text-dark-50 sm:text-sm"
+                  className="mt-1 block w-full rounded-md border border-stone-300 bg-white px-2 py-1.5 text-base text-stone-900 sm:text-sm"
                 />
               </label>
               <div className="flex flex-wrap items-center gap-3">
@@ -463,11 +475,11 @@ const QuickView = ({ productId, onBack, onNavigate }) => {
                   className="inline-flex min-h-10 items-center gap-1.5 rounded-md bg-primary-500 px-3 text-sm font-semibold text-dark-900 hover:bg-primary-400 disabled:opacity-50"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
-                  Add to this quote
+                  Add to quote request
                 </button>
                 {url && (
-                  <Link to={url} onClick={onNavigate} className="text-sm text-dark-100 underline-offset-2 hover:text-dark-50 hover:underline">
-                    Product page
+                  <Link to={url} onClick={onNavigate} className="text-sm text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline">
+                    View product page
                   </Link>
                 )}
               </div>
@@ -510,7 +522,7 @@ const Composer = () => {
       if (option) send({ type: 'state', value: option.value }, option.label);
     };
     return (
-      <form onSubmit={submitState} className="flex gap-2 border-t border-dark-500 p-3">
+      <form onSubmit={submitState} noValidate className="flex gap-2 border-t border-stone-200 p-3">
         <label className="sr-only" htmlFor="guide-state">{input.label}</label>
         <select
           id="guide-state"
@@ -518,7 +530,7 @@ const Composer = () => {
           value={stateCode}
           autoComplete={input.autocomplete}
           onChange={(e) => setStateCode(e.target.value)}
-          className="min-h-11 min-w-0 flex-1 rounded-md border border-dark-400 bg-dark-800 px-2 text-base text-dark-50 sm:text-sm"
+          className="min-h-11 min-w-0 flex-1 rounded-md border border-stone-300 bg-white px-2 text-base text-stone-900 sm:text-sm"
         >
           <option value="">Choose a state</option>
           {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -545,8 +557,8 @@ const Composer = () => {
   };
 
   return (
-    <form onSubmit={submit} className="flex gap-2 border-t border-dark-500 p-3">
-      <label className="sr-only" htmlFor="guide-input">{field ? input.label : 'Message the site guide'}</label>
+    <form onSubmit={submit} noValidate className="flex gap-2 border-t border-stone-200 p-3">
+      <label className="sr-only" htmlFor="guide-input">{field ? input.label : 'Message Eagle Bot'}</label>
       <input
         id="guide-input"
         ref={inputRef}
@@ -556,9 +568,9 @@ const Composer = () => {
         enterKeyHint="send"
         maxLength={500}
         value={value}
-        placeholder={field ? input.label : input.placeholder || 'Ask about a chair, a rep or a quote'}
+        placeholder={field ? input.label : input.placeholder || 'Search products, find a rep, or start a quote'}
         onChange={(e) => setValue(e.target.value)}
-        className="min-h-11 min-w-0 flex-1 rounded-md border border-dark-400 bg-dark-800 px-3 text-base text-dark-50 placeholder:text-dark-200 focus:border-primary-500 focus:outline-none sm:text-sm"
+        className="min-h-11 min-w-0 flex-1 rounded-md border border-stone-300 bg-white px-3 text-base text-stone-900 placeholder:text-stone-400 focus:border-primary-500 focus:outline-none sm:text-sm"
       />
       <button
         type="submit"
@@ -583,17 +595,17 @@ const SalesFooter = () => {
   const mail = mailtoHref(email);
   if (!tel && !mail) return null;
   return (
-    <p className="border-t border-dark-500 px-3 py-2 text-xs text-dark-200">
-      Prefer a person?{' '}
-      {tel && <a href={tel} onClick={recordHandoff} className="underline-offset-2 hover:text-dark-50 hover:underline">{phone}</a>}
+    <p className="border-t border-stone-200 px-3 py-2 text-xs text-stone-500">
+      Talk to Eagle Chair sales:{' '}
+      {tel && <a href={tel} onClick={recordHandoff} className="underline-offset-2 hover:text-stone-900 hover:underline">{phone}</a>}
       {tel && mail && ' · '}
-      {mail && <a href={mail} onClick={recordHandoff} className="underline-offset-2 hover:text-dark-50 hover:underline">Email sales</a>}
+      {mail && <a href={mail} onClick={recordHandoff} className="underline-offset-2 hover:text-stone-900 hover:underline">Email sales</a>}
     </p>
   );
 };
 
 const SupportChatPanel = () => {
-  const { thread, pending, close, restart, view, closeQuickView } = useSupportChat();
+  const { thread, pending, close, restart, view, closeQuickView, lift } = useSupportChat();
   const isPhone = useMedia(PHONE_QUERY);
   const isDesktop = useMedia(DESKTOP_QUERY);
   const keyboard = useKeyboardInset(isPhone);
@@ -644,23 +656,36 @@ const SupportChatPanel = () => {
 
   const frame = isPhone
     ? 'fixed inset-x-0 top-[var(--header-height)] rounded-none border-x-0 border-b-0'
-    : `fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))+3.5rem)] rounded-xl ${split ? 'w-[720px]' : 'w-[400px]'} max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-var(--header-height)-1.5rem-4.75rem)] h-[640px]`;
+    : `fixed right-[max(1rem,env(safe-area-inset-right))] rounded-xl ${split ? 'w-[760px]' : 'w-[420px]'} max-w-[calc(100vw-2rem)] h-[640px]`;
+  // Docked above the launcher; on a phone the sheet stops above the keyboard
+  // and, for admins, above the page-editing toolbar
+  const placement = isPhone
+    ? { bottom: lift === '0px' ? keyboard : `max(${keyboard}px, ${lift})` }
+    : {
+      bottom: `calc(${launcherBottom(lift)} + 3.5rem)`,
+      maxHeight: `calc(100dvh - var(--header-height) - 1.5rem - 4.75rem - ${lift})`,
+    };
 
   return (
     <div
-      id="site-guide-panel"
+      id="eagle-chair-chat"
       role="dialog"
       aria-modal={isPhone ? 'true' : 'false'}
       aria-labelledby={titleId}
-      className={`${frame} z-40 flex flex-col overflow-hidden border border-dark-400 bg-dark-800 shadow-2xl shadow-black/40`}
-      style={isPhone ? { bottom: keyboard } : undefined}
+      className={`${frame} z-40 flex flex-col overflow-hidden border border-stone-300 bg-white shadow-2xl shadow-stone-900/25`}
+      style={placement}
     >
-      <header className="flex items-start justify-between gap-2 border-b border-dark-500 px-4 py-3">
-        <div>
-          <h2 id={titleId} ref={headingRef} tabIndex={-1} className="text-sm font-semibold text-dark-50 focus:outline-none">
-            Site guide
-          </h2>
-          <p className="text-xs text-dark-200">Saved answers from our catalog and rep list</p>
+      <header className="flex items-start justify-between gap-2 border-b border-stone-200 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-primary-500 p-1.5" aria-hidden="true">
+            <img src={EAGLE_MARK} alt="" className="h-full w-full object-contain" />
+          </span>
+          <div className="min-w-0">
+            <h2 id={titleId} ref={headingRef} tabIndex={-1} className="font-sans text-sm font-semibold text-stone-900 focus:outline-none">
+              Eagle Bot
+            </h2>
+            <p className="text-xs text-stone-500">Eagle Chair's automated assistant</p>
+          </div>
         </div>
         <div className="flex items-center gap-1">
           {hasStarted && (
@@ -670,7 +695,7 @@ const SupportChatPanel = () => {
               disabled={pending}
               aria-label="Start over"
               title="Start over"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-md text-dark-100 hover:bg-dark-600 hover:text-dark-50"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-md text-stone-600 hover:bg-stone-100 hover:text-stone-900"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -678,32 +703,38 @@ const SupportChatPanel = () => {
           <button
             type="button"
             onClick={close}
-            aria-label="Close site guide"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md text-dark-100 hover:bg-dark-600 hover:text-dark-50"
+            aria-label="Close Eagle Bot"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-md text-stone-600 hover:bg-stone-100 hover:text-stone-900"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 min-w-0 flex-1">
         {showThread && (
-          <div className={`flex min-h-0 flex-col ${split ? 'w-[360px] border-r border-dark-500' : 'flex-1'}`}>
-            <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3" aria-live="polite">
+          <div className={`flex min-h-0 min-w-0 flex-col ${split ? 'w-[360px] flex-shrink-0 border-r border-stone-200' : 'flex-1'}`}>
+            <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-4" aria-live="polite" aria-label="Conversation with Eagle Bot">
               {thread.map((message) => (
                 message.role === 'user' ? (
-                  <p key={message.id} className="ml-auto w-fit max-w-[85%] break-words rounded-2xl rounded-br-sm bg-dark-600 px-3 py-2 text-sm text-dark-50">
+                  <p key={message.id} className="ml-auto w-fit max-w-[85%] break-words rounded-2xl rounded-tr-md bg-amber-50 px-3 py-2 text-sm text-stone-900 ring-1 ring-inset ring-amber-200">
                     {message.text}
                   </p>
                 ) : (
-                  <div key={message.id} className="space-y-2">
-                    {message.blocks.map((block, i) => (
-                      <Block key={i} block={block} active={message.id === lastGuide} onNavigate={onNavigate} />
-                    ))}
+                  <div key={message.id} className="flex gap-2">
+                    <span className="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-primary-500 p-1" aria-hidden="true">
+                      <img src={EAGLE_MARK} alt="" className="h-full w-full object-contain" />
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <span className="sr-only">Eagle Bot:</span>
+                      {message.blocks.map((block, i) => (
+                        <Block key={i} block={block} active={message.id === lastGuide} onNavigate={onNavigate} />
+                      ))}
+                    </div>
                   </div>
                 )
               ))}
-              {pending && <p className="text-xs text-dark-200" role="status">Looking that up…</p>}
+              {pending && <p className="text-xs text-stone-500" role="status">Eagle Bot is looking that up…</p>}
             </div>
             <Composer />
             {hasStarted && <SalesFooter />}

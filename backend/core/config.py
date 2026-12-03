@@ -209,11 +209,11 @@ class Settings(BaseSettings):
     GEMINI_FAST_MODEL: str = "gemini-3.5-flash-lite"  # chat titles + memory extraction
     GEMINI_THINKING_LEVEL: str = "high"  # medium | high (minimal/low are raised to high)
 
-    # Public site chat guide (services/support_chat). Separate from the admin
+    # Eagle Bot, the public site chat (services/support_chat). Separate from the admin
     # assistant: the model only classifies free text into an allowlisted
     # action; every word customers see comes from fixed templates.
     SUPPORT_CHAT_ENABLED: bool = True
-    # Without a key the guide still works: buttons, fields and keyword search
+    # Without a key Eagle Bot still works: buttons, fields and keyword search
     # only, and ambiguous text goes straight to product search
     OPENROUTER_API_KEY: Optional[str] = None
     OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"

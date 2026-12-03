@@ -46,6 +46,7 @@ def blank_state() -> dict:
         "offered": [],
         "quote": {"items": [], "fields": {}},
         "model_calls": 0,
+        "misses": 0,  # fallbacks in a row
         "outcome": None,
         "quote_number": None,
         "created": int(time.time()),

@@ -1,5 +1,5 @@
 """
-Admin: site guide activity (read-only)
+Admin: Eagle Bot activity (read-only)
 
 Turns, rejects, quote submits and self-serve vs handoff outcomes from
 support_chat_events. Messages there are already redacted.
@@ -18,7 +18,7 @@ from backend.models.company import AdminUser
 from backend.models.support_chat import SupportChatEvent as E
 from backend.models.support_chat import SupportChatOutcome
 
-router = APIRouter(tags=["Admin - Site Guide"])
+router = APIRouter(tags=["Admin - Eagle Bot"])
 
 
 def _serialize(e: E) -> dict:
@@ -42,7 +42,7 @@ def _serialize(e: E) -> dict:
     }
 
 
-@router.get("/summary", summary="Site guide totals (Admin)")
+@router.get("/summary", summary="Eagle Bot totals (Admin)")
 async def guide_summary(
     days: int = Query(30, ge=1, le=90),
     admin: AdminUser = Depends(get_current_admin),
@@ -110,7 +110,7 @@ async def guide_summary(
     }
 
 
-@router.get("/events", summary="Site guide turns (Admin)")
+@router.get("/events", summary="Eagle Bot turns (Admin)")
 async def list_guide_events(
     kind: Literal["all", "rejects", "quotes", "handoffs", "model"] = "all",
     page: int = Query(1, ge=1),

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import supportChatService from '../../services/supportChatService';
 import { trackEvent } from '../../utils/analytics';
 import { SupportChatContext } from './supportChatContext';
+import EditModeContext from '../../contexts/EditModeContext';
 
 /**
- * Site guide state. Mounted in Layout, which stays mounted across public
+ * Eagle Bot state. Mounted in Layout, which stays mounted across public
  * routes, so following a product link keeps the thread and the open panel.
  *
  * The server decides every reply; this only keeps the thread for display,
@@ -12,7 +13,7 @@ import { SupportChatContext } from './supportChatContext';
  */
 
 // Shown only when the guide can't be reached at all (no server reply)
-const OFFLINE_TEXT = "Couldn't reach the guide. Check your connection and try again.";
+const OFFLINE_TEXT = "Eagle Bot can't connect right now. Check your connection, then try again.";
 
 let nextId = 1;
 const newId = () => `m${nextId++}`;
@@ -39,6 +40,10 @@ export const SupportChatProvider = ({ children, isMobileMenuOpen = false }) => {
   const [view, setView] = useState(null); // { productId } while quick view is open
   const [details, setDetails] = useState({}); // productId -> detail | 'loading' | 'error'
   const startedRef = useRef(false);
+  // Admins see the page-editing toolbar in the same corner (EditModeToggle):
+  // the chat sits above it instead of under it
+  const editMode = useContext(EditModeContext);
+  const lift = editMode?.isAdmin ? '4.25rem' : '0px';
   const pendingRef = useRef(false);
 
   const append = useCallback((message) => setThread((prev) => [...prev, { id: newId(), ...message }]), []);
@@ -130,9 +135,9 @@ export const SupportChatProvider = ({ children, isMobileMenuOpen = false }) => {
   }, [isMobileMenuOpen]);
 
   const value = useMemo(() => ({
-    isOpen, open, close, thread, input, pending, quoteItems, send,
+    isOpen, open, close, thread, input, pending, quoteItems, send, lift,
     view, openQuickView, closeQuickView, details, loadDetail, recordHandoff, restart,
-  }), [isOpen, open, close, thread, input, pending, quoteItems, send,
+  }), [isOpen, open, close, thread, input, pending, quoteItems, send, lift,
     view, openQuickView, closeQuickView, details, loadDetail, recordHandoff, restart]);
 
   return <SupportChatContext.Provider value={value}>{children}</SupportChatContext.Provider>;

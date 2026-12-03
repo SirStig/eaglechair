@@ -16,7 +16,8 @@ const PRODUCT = {
   id: 7,
   name: 'Bistro Side Chair',
   model_number: '6246',
-  list_price_cents: 18900,
+  category: 'Side Chairs',
+  notes: ['Wood frame'],
   lead_time: 'About 4 weeks',
   image: '/uploads/images/6246.webp',
   url: '/products/seating/side/bistro',
@@ -71,7 +72,7 @@ beforeEach(() => {
   }));
 });
 
-describe('site guide widget', () => {
+describe('Eagle Bot widget', () => {
   it('never opens by itself', () => {
     renderSite();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -87,7 +88,7 @@ describe('site guide widget', () => {
       return { blocks: [], input: { mode: 'text' } };
     });
     renderSite();
-    fireEvent.click(screen.getByRole('button', { name: 'Site guide' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Ask Eagle Bot/ }));
     await screen.findByText('Welcome text from template');
 
     expect(screen.queryByText('Evil')).toBeNull();
@@ -95,7 +96,7 @@ describe('site guide widget', () => {
     expect(screen.getByRole('link', { name: 'Catalog' }).getAttribute('href')).toBe('/products');
     expect(document.querySelector('img[src="x"]')).toBeNull();
     // The card with an off-site url renders without a product link
-    expect(screen.getAllByRole('link', { name: /Product page/ })).toHaveLength(1);
+    expect(screen.getAllByRole('link', { name: /View product page/ })).toHaveLength(1);
     expect(screen.getAllByText(/List \$189\.00/).length).toBeGreaterThan(0);
 
     // Expand and quick view don't navigate
@@ -105,9 +106,9 @@ describe('site guide widget', () => {
     expect(screen.getByTestId('where').textContent).toBe('/');
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
-    // Following the product link keeps the guide and its thread
+    // Following the product link keeps Eagle Bot and its thread
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('link', { name: /Product page/ })[0]);
+      fireEvent.click(screen.getAllByRole('link', { name: /View product page/ })[0]);
     });
     expect(screen.getByTestId('where').textContent).toBe('/products/seating/side/bistro');
     expect(screen.getByText('Welcome text from template')).toBeTruthy();
@@ -117,9 +118,9 @@ describe('site guide widget', () => {
   it('adds a card to the quote with a structured action', async () => {
     send.mockImplementation(async (action) => (action.type === 'open' ? welcome : { blocks: [], quote_items: 1 }));
     renderSite();
-    fireEvent.click(screen.getByRole('button', { name: 'Site guide' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Ask Eagle Bot/ }));
     await screen.findByText('Welcome text from template');
-    fireEvent.click(screen.getAllByRole('button', { name: /Add to this quote/ })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Add to quote request/ })[0]);
     await waitFor(() =>
       expect(send).toHaveBeenCalledWith({ type: 'add_item', product_id: 7, quantity: 1 }),
     );
@@ -128,7 +129,7 @@ describe('site guide widget', () => {
   it('Escape closes the panel', async () => {
     send.mockResolvedValue(welcome);
     renderSite();
-    fireEvent.click(screen.getByRole('button', { name: 'Site guide' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Ask Eagle Bot/ }));
     await screen.findByRole('dialog');
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

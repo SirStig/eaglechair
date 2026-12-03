@@ -4,7 +4,7 @@ import apiClient from '../../config/apiClient';
 import { EmptyRow, Panel, RankedList, Segmented } from './analyticsUi';
 
 /**
- * Site guide activity (read-only): self-serve vs handoff sessions, quotes
+ * Eagle Bot activity (read-only): self-serve vs handoff sessions, quotes
  * submitted in the guide, model use, and the turns it rejected. Messages are
  * redacted server-side before they are stored; events are kept 30 days.
  */
@@ -51,12 +51,12 @@ const SiteGuidePanel = ({ days }) => {
 
   return (
     <Panel
-      title="Site guide"
-      subtitle={`Last ${summary.days} days · ${nf.format(summary.sessions)} chats · events kept 30 days`}
+      title="Eagle Bot"
+      subtitle={`Website chat · last ${summary.days} days · ${nf.format(summary.sessions)} conversations · kept 30 days`}
       icon={MessageSquare}
       action={
         <Segmented
-          label="Guide view"
+          label="Eagle Bot view"
           value={view}
           onChange={setView}
           options={[
@@ -69,19 +69,19 @@ const SiteGuidePanel = ({ days }) => {
     >
       <div className="grid grid-cols-2 gap-4 border-b border-white/[0.06] px-5 py-4 sm:grid-cols-3 lg:grid-cols-6">
         <Stat
-          label="Self-serve"
+          label="Answered by Eagle Bot"
           value={nf.format(summary.self_serve_sessions)}
-          hint={selfServeShare != null ? `${selfServeShare}% of finished chats` : null}
+          hint={selfServeShare != null ? `${selfServeShare}% of finished conversations` : null}
         />
-        <Stat label="Handed to sales" value={nf.format(summary.handoff_sessions)} />
-        <Stat label="Quotes submitted" value={nf.format(summary.quotes_submitted)} />
+        <Stat label="Sent to sales" value={nf.format(summary.handoff_sessions)} />
+        <Stat label="Quote requests sent" value={nf.format(summary.quotes_submitted)} />
         <Stat label="Turns" value={nf.format(summary.turns)} />
         <Stat
           label="Model calls"
           value={nf.format(summary.model_calls)}
           hint={summary.avg_model_latency_ms ? `avg ${nf.format(summary.avg_model_latency_ms)} ms` : null}
         />
-        <Stat label="Rejected / fallback" value={nf.format(summary.rejects + summary.fallbacks)} />
+        <Stat label="Not understood" value={nf.format(summary.rejects + summary.fallbacks)} />
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2">
         <div className="border-b border-white/[0.06] lg:border-b-0 lg:border-r">
@@ -95,7 +95,7 @@ const SiteGuidePanel = ({ days }) => {
         <div>
           <p className="px-5 pt-3 text-xs font-semibold uppercase tracking-wide text-dark-200">Recent</p>
           {events.length === 0 ? (
-            <EmptyRow>No guide activity here yet.</EmptyRow>
+            <EmptyRow>No Eagle Bot activity here yet.</EmptyRow>
           ) : (
             <ul className="max-h-72 divide-y divide-white/[0.06] overflow-y-auto">
               {events.map((e) => (

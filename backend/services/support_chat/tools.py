@@ -1,5 +1,5 @@
 """
-The only things the guide can do with data. Each tool reads our catalog, rep
+The only things Eagle Bot can do with data. Each tool reads our catalog, rep
 list or site settings, or submits a quote through QuoteService. Nothing here
 takes model text except a sanitized search query and ids the engine has
 already checked against the session.
@@ -57,24 +57,33 @@ def _lead_time(product: Chair) -> Optional[str]:
     return product.stock_status or None
 
 
-def product_card(product: Chair) -> dict:
-    """Compact row: image, name, model number, list price, lead time."""
-    price = product.base_price if product.base_price and product.base_price > 0 else None
+def _category_label(product: Chair) -> Optional[str]:
+    category = product.category
+    return category.name if category is not None else None
+
+
+def product_card(product: Chair, notes: Optional[list[str]] = None) -> dict:
+    """
+    Compact row: image, name, model number, category, lead time, and why it
+    matched. Never pricing: Eagle Bot doesn't show prices (sales quotes them).
+    """
     return {
         "id": product.id,
         "name": product.name,
         "model_number": _model_label(product),
-        "list_price_cents": price,
+        "category": _category_label(product),
+        "notes": list(notes or [])[:3],
         "lead_time": _lead_time(product),
         "image": _image(product),
         "url": blocks.safe_href("route", blocks.product_url(product)),
     }
 
 
-def product_cards_block(products: list[Chair]) -> Optional[dict]:
+def product_cards_block(products: list[Chair], notes: Optional[dict[int, list[str]]] = None) -> Optional[dict]:
     if not products:
         return None
-    return {"type": "product_cards", "products": [product_card(p) for p in products]}
+    notes = notes or {}
+    return {"type": "product_cards", "products": [product_card(p, notes.get(p.id)) for p in products]}
 
 
 async def _load_products(db: AsyncSession, ids: list[int]) -> list[Chair]:
@@ -89,30 +98,22 @@ async def _load_products(db: AsyncSession, ids: list[int]) -> list[Chair]:
     return [by_id[i] for i in ids if i in by_id]
 
 
-async def search_products(db: AsyncSession, query: str) -> list[Chair]:
+async def search_products(db: AsyncSession, text: str):
     """
-    Catalog search (same index as the site search). The index needs every
-    word to match, so when a phrase finds nothing each word is tried alone
-    and products matching more words rank first.
+    Search Eagle Bot's catalog index (every field of every active product:
+    type, materials, finishes, upholstery, dimensions, descriptions, tags).
+    Returns (products, notes by id, parsed query, relaxed).
     """
-    from backend.services.product_service import ProductService
+    from backend.services.support_chat import catalog_index
 
-    if not query:
-        return []
-    found = await ProductService.search_products_fuzzy(db, query, limit=SEARCH_LIMIT)
-    if not found:
-        words = [w for w in dict.fromkeys(query.split()) if len(w) >= 3][:4]
-        if len(words) > 1:
-            hits: dict[int, int] = {}
-            order: list[int] = []
-            for word in words:
-                for product in await ProductService.search_products_fuzzy(db, word, limit=10):
-                    if product.id not in hits:
-                        order.append(product.id)
-                    hits[product.id] = hits.get(product.id, 0) + 1
-            ranked = sorted(order, key=lambda pid: -hits[pid])[:SEARCH_LIMIT]
-            return await _load_products(db, ranked)
-    return await _load_products(db, [p.id for p in found])
+    query = catalog_index.parse_query(text or "")
+    if query.is_empty:
+        return [], {}, query, False
+    index = await catalog_index.get_index(db)
+    result = catalog_index.search(index, query, limit=SEARCH_LIMIT)
+    products = await _load_products(db, [h.id for h in result.hits])
+    notes = {h.id: h.notes for h in result.hits}
+    return products, notes, query, result.relaxed
 
 
 async def get_products(db: AsyncSession, ids: list[int]) -> list[Chair]:
@@ -273,7 +274,7 @@ def build_guest_payload(fields: dict, items: list[dict], rep_name: Optional[str]
         "zip": fields["ship_zip"],
         "country": "USA",
     }
-    notes = ["Submitted through the site chat guide."]
+    notes = ["Submitted through Eagle Bot (site chat)."]
     if fields.get("company") and fields["company"] != SKIPPED:
         notes.append(f"Company: {fields['company']}")
     if rep_name:

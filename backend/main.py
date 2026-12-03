@@ -261,7 +261,7 @@ async def lifespan(app: FastAPI):
 
         history_task = asyncio.create_task(purge_loop())
 
-    # Site guide: drop audit events past their retention window
+    # Eagle Bot: drop audit events past their retention window
     guide_purge_task = None
     if settings.SUPPORT_CHAT_ENABLED and not settings.TESTING:
         from backend.services.support_chat.retention import purge_loop as guide_purge_loop

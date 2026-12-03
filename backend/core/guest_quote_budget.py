@@ -2,7 +2,7 @@
 Per-IP guest quote budget shared across workers and entry points.
 
 The rate-limit middleware keeps counts in each worker's memory and keys them
-by path, so the guest quote form and the site guide would otherwise each get
+by path, so the guest quote form and Eagle Bot would otherwise each get
 their own allowance per worker. Both call consume() before creating a guest
 quote; the count lives in the shared ephemeral store (Redis when available).
 """
