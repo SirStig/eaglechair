@@ -6,11 +6,20 @@ Pydantic schemas for admin operations
 
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from backend.api.v1.schemas.product import SpecProfile
 from backend.models.company import CompanyStatus
 from backend.models.quote import QuoteStatus
+
+
+def blank_to_none(value: Any) -> Any:
+    """Optional unique codes: '' and whitespace become NULL, so many rows can
+    have no code (MySQL allows many NULLs in a unique index, not many '')."""
+    if isinstance(value, str):
+        value = value.strip()
+        return value or None
+    return value
 
 
 class DashboardStatsResponse(BaseModel):
@@ -576,6 +585,8 @@ class FinishCreate(BaseModel):
     is_custom: bool = Field(False, description="Is custom finish")
     is_to_match: bool = Field(False, description="Is to-match finish")
 
+    _blank_code = field_validator("finish_code", mode="before")(blank_to_none)
+
 
 class FinishUpdate(BaseModel):
     """Update finish request"""
@@ -603,6 +614,8 @@ class FinishUpdate(BaseModel):
     is_active: Optional[bool] = Field(None, description="Is active")
     is_custom: Optional[bool] = Field(None, description="Is custom finish")
     is_to_match: Optional[bool] = Field(None, description="Is to-match finish")
+
+    _blank_code = field_validator("finish_code", mode="before")(blank_to_none)
 
 
 class UpholsteryCreate(BaseModel):
@@ -651,6 +664,8 @@ class UpholsteryCreate(BaseModel):
     premium_cost: int = Field(0, ge=0, description="Premium cost in cents")
     display_order: int = Field(0, ge=0, description="Display order")
 
+    _blank_code = field_validator("material_code", mode="before")(blank_to_none)
+
 
 class UpholsteryUpdate(BaseModel):
     """Update upholstery request"""
@@ -697,6 +712,8 @@ class UpholsteryUpdate(BaseModel):
     grade_c_cost: Optional[int] = Field(None, ge=0, description="Grade C cost in cents")
     premium_cost: Optional[int] = Field(None, ge=0, description="Premium cost in cents")
     display_order: Optional[int] = Field(None, ge=0, description="Display order")
+
+    _blank_code = field_validator("material_code", mode="before")(blank_to_none)
 
 
 class LaminateCreate(BaseModel):

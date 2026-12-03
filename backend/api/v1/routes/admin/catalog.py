@@ -63,6 +63,14 @@ from backend.utils.static_content_exporter import export_content_after_update
 
 logger = logging.getLogger(__name__)
 
+
+def _blank(value: Optional[str]) -> Optional[str]:
+    """Empty codes are stored as NULL so several options can share 'no code'."""
+    if value is None:
+        return None
+    value = value.strip()
+    return value or None
+
 # Raster image types accepted for catalog thumbnails (detected MIME -> saved extension)
 CATALOG_THUMBNAIL_MIME_EXTENSIONS = {
     "image/png": ".png",
@@ -151,7 +159,7 @@ async def create_color(
     
     color = Color(
         name=name,
-        color_code=color_code,
+        color_code=_blank(color_code),
         hex_value=hex_value,
         category=category,
         image_url=image_url,
@@ -196,7 +204,7 @@ async def update_color(
     if name is not None:
         color.name = name
     if color_code is not None:
-        color.color_code = color_code
+        color.color_code = _blank(color_code)
     if hex_value is not None:
         color.hex_value = hex_value
     if category is not None:
@@ -308,7 +316,7 @@ async def create_finish(
     
     finish = Finish(
         name=name,
-        finish_code=finish_code,
+        finish_code=_blank(finish_code),
         description=description,
         finish_type=finish_type,
         grade=grade,
@@ -384,7 +392,7 @@ async def update_finish(
     if name is not None:
         finish.name = name
     if finish_code is not None:
-        finish.finish_code = finish_code
+        finish.finish_code = _blank(finish_code)
     if description is not None:
         finish.description = description
     if finish_type is not None:
@@ -524,7 +532,7 @@ async def create_upholstery(
     
     upholstery = Upholstery(
         name=name,
-        material_code=material_code,
+        material_code=_blank(material_code),
         material_type=material_type,
         description=description,
         grade=grade,
@@ -617,7 +625,7 @@ async def update_upholstery(
     if name is not None:
         upholstery.name = name
     if material_code is not None:
-        upholstery.material_code = material_code
+        upholstery.material_code = _blank(material_code)
     if material_type is not None:
         upholstery.material_type = material_type
     if description is not None:
@@ -744,7 +752,7 @@ async def create_custom_option(
     
     custom_option = CustomOption(
         name=name,
-        option_code=option_code,
+        option_code=_blank(option_code),
         description=description,
         option_type=option_type,
         applicable_categories=applicable_categories,
@@ -795,7 +803,7 @@ async def update_custom_option(
     if name is not None:
         custom_option.name = name
     if option_code is not None:
-        custom_option.option_code = option_code
+        custom_option.option_code = _blank(option_code)
     if description is not None:
         custom_option.description = description
     if option_type is not None:

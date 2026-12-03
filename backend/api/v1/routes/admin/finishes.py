@@ -4,6 +4,8 @@ Admin Finishes Routes
 CRUD operations for product finishes
 """
 
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +19,24 @@ from backend.utils.serializers import orm_to_dict
 from backend.utils.static_content_exporter import export_content_after_update
 
 router = APIRouter()
+
+
+async def _ensure_code_free(
+    db: AsyncSession, code: Optional[str], exclude_id: Optional[int] = None
+) -> None:
+    """A real finish code must be unique; say which finish already has it."""
+    if not code:
+        return
+    stmt = select(Finish).where(Finish.finish_code == code)
+    if exclude_id is not None:
+        stmt = stmt.where(Finish.id != exclude_id)
+    taken = (await db.execute(stmt)).scalars().first()
+    if taken:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Finish code '{code}' is already used by '{taken.name}'. "
+            "Use a different code or leave it blank.",
+        )
 
 
 @router.get("")
@@ -67,6 +87,7 @@ async def create_finish(
     db: AsyncSession = Depends(get_db),
 ):
     """Create a new finish. Admin only."""
+    await _ensure_code_free(db, finish_data.finish_code)
     finish = Finish(**finish_data.dict())
 
     db.add(finish)
@@ -96,6 +117,8 @@ async def update_finish(
 
     # Update only provided fields
     update_data = finish_data.dict(exclude_unset=True)
+    if "finish_code" in update_data:
+        await _ensure_code_free(db, update_data["finish_code"], exclude_id=finish.id)
     for field, value in update_data.items():
         setattr(finish, field, value)
 

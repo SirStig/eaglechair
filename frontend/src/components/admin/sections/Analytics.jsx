@@ -28,6 +28,7 @@ import { buildProductUrl, resolveImageUrl } from '../../../utils/apiHelpers';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
 import { useSetUrlParams, useUrlState } from '../../../hooks/useUrlState';
 import ProductAnalyticsPanel from '../ProductAnalyticsPanel';
+import SiteGuidePanel from '../SiteGuidePanel';
 import { CsvButton, Delta, EmptyRow, Funnel, Panel, RankedList, Segmented } from '../analyticsUi';
 import { apiErrorText } from '../formFeedback';
 import {
@@ -804,6 +805,8 @@ const Analytics = () => {
               />
             </Panel>
           </div>
+
+          <SiteGuidePanel days={days} />
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
             <Panel title="Traffic sources" subtitle="Sessions by referrer" icon={Globe}>

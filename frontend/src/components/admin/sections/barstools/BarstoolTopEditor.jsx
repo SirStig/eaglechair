@@ -10,8 +10,8 @@ import { useToast } from '../../../../contexts/ToastContext';
 import { apiErrorText } from '../../formFeedback';
 import { resolveImageUrl } from '../../../../utils/apiHelpers';
 import { barstoolAdminService } from '../../../../services/barstoolService';
-import { NudgeField, StatusPill } from './barstoolAdminUi';
-import { CUTOUT_HELP, INPUT, LABEL, formatAddOn, stageBase, stageTop } from './barstoolAdmin';
+import { PlacementFields, StatusPill } from './barstoolAdminUi';
+import { CUTOUT_HELP, INPUT, LABEL, formatAddOn, movedPlacement, stageBase, stageTop } from './barstoolAdmin';
 
 const Thumb = ({ base }) => {
   const url = base.cutout_url || base.photo_url;
@@ -24,16 +24,19 @@ const Thumb = ({ base }) => {
 
 /**
  * One barstool product's settings: on / off (or follow its categories), the
- * top cutout and nudge, every base or a chosen list (in order), the default
- * base, and a live preview with the joint guide.
+ * top photo, cutout and placement, every base or a chosen list (in order),
+ * the default base, and a live preview with the joint guide.
  */
 const BarstoolTopEditor = ({ row, bases, onBack, onSave }) => {
   const toast = useToast();
   const product = row.product;
   const [form, setForm] = useState({
     enabled: row.enabled,
+    photo_url: row.photo_url || '',
     cutout_url: row.cutout_url || '',
     nudge_y: row.nudge_y || 0,
+    nudge_x: row.nudge_x || 0,
+    scale: row.scale || 100,
     base_ids: row.base_ids,
     default_base_id: row.default_base_id,
   });
@@ -101,8 +104,11 @@ const BarstoolTopEditor = ({ row, bases, onBack, onSave }) => {
       const default_base_id = offered.includes(defaultId) && defaultId !== offered[0] ? defaultId : null;
       const saved = await barstoolAdminService.saveProduct(row.product_id, {
         enabled: form.enabled,
+        photo_url: form.photo_url || null,
         cutout_url: form.cutout_url || null,
         nudge_y: form.nudge_y,
+        nudge_x: form.nudge_x,
+        scale: form.scale,
         base_ids,
         default_base_id,
       });
@@ -124,7 +130,7 @@ const BarstoolTopEditor = ({ row, bases, onBack, onSave }) => {
         backLabel="Back to Barstools"
         eyebrow="Products · Barstools"
         title={product?.name || 'Barstool'}
-        description={`Model ${product?.model_number || '—'}. Which bases customers can pick for this stool and how the cutouts line up. The catalog photo of the stool is not changed.`}
+        description={`Model ${product?.model_number || '—'}. Which bases customers can pick for this stool, and the top-only images used on the customize page. The product's catalog photos are not changed.`}
         actions={
           product && (
             <Link
@@ -165,17 +171,33 @@ const BarstoolTopEditor = ({ row, bases, onBack, onSave }) => {
 
           <Card className="bg-dark-800 border-dark-700">
             <div className="space-y-5">
-              <h2 className="font-serif text-lg font-bold text-dark-50">Top cutout</h2>
-              <ImagePickerField
-                value={form.cutout_url}
-                onChange={(url) => update({ cutout_url: url })}
-                subfolder="barstools"
-                label="Top cutout (optional)"
-                help={`${CUTOUT_HELP} Without one, customers see the product photo next to the base photo.`}
-                previewClassName="h-48 w-full"
-                disabled={saving}
-              />
-              <NudgeField id="top-nudge" value={form.nudge_y} onChange={(v) => update({ nudge_y: v })} disabled={saving} />
+              <div>
+                <h2 className="font-serif text-lg font-bold text-dark-50">Top images</h2>
+                <p className="text-sm text-dark-300">
+                  Images of just the seat and back, without legs. The product’s own photos show the whole stool, so they’re only used when these are empty.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                <ImagePickerField
+                  value={form.photo_url}
+                  onChange={(url) => update({ photo_url: url })}
+                  subfolder="barstools"
+                  label="Top photo"
+                  help="Shown next to the base photo when there’s no cutout for the top or the base."
+                  previewClassName="h-48 w-full"
+                  disabled={saving}
+                />
+                <ImagePickerField
+                  value={form.cutout_url}
+                  onChange={(url) => update({ cutout_url: url })}
+                  subfolder="barstools"
+                  label="Top cutout (optional)"
+                  help={CUTOUT_HELP}
+                  previewClassName="h-48 w-full"
+                  disabled={saving}
+                />
+              </div>
+              {form.cutout_url && <PlacementFields id="top" value={form} onChange={update} disabled={saving} />}
             </div>
           </Card>
 
@@ -311,11 +333,16 @@ const BarstoolTopEditor = ({ row, bases, onBack, onSave }) => {
               <h2 className="font-serif text-lg font-bold text-dark-50">Preview</h2>
               <p className="text-xs text-dark-300">
                 {form.cutout_url && previewBase?.cutout_url
-                  ? 'Both cutouts are stacked. Nudge them until they meet on the dashed joint line.'
+                  ? 'The top sits on the dashed joint line and the base hangs from it. Size and drag the top until the two meet. Base placement is set on each base.'
                   : 'Customers see the two photos side by side until both the top and this base have a cutout.'}
               </p>
             </div>
-            <BarstoolStage top={stageTop(product, form)} base={stageBase(previewBase)} showGuide />
+            <BarstoolStage
+              top={stageTop(product, form)}
+              base={stageBase(previewBase)}
+              showGuide
+              onMoveTop={saving ? undefined : (moved) => update(movedPlacement(moved))}
+            />
             {chooseBases && activeSelected.length === 0 && selected.length > 0 && (
               <p className="text-xs text-amber-300">Every chosen base is hidden, so the button won’t show.</p>
             )}

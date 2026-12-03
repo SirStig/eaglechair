@@ -110,6 +110,9 @@ class RouteConfig:
 
         # Anonymous site analytics ingest
         "/api/v1/analytics/events",
+
+        # Public site guide (one route; admin AI routes stay under /admin)
+        "/api/v1/support/chat",
     }
     
     # Public route patterns (startswith matching)

@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Armchair, FolderTree, Layers, Plus, Search, Star } from 'lucide-react';
+import { Armchair, EyeOff, FolderTree, Layers, Plus, Search, Star } from 'lucide-react';
 import Card from '../../../ui/Card';
 import Button from '../../../ui/Button';
 import Modal from '../../../ui/Modal';
 import apiClient from '../../../../config/apiClient';
 import { AdminPage, AdminPageHeader } from '../../ui/AdminPage';
+import BulkActionBar from '../../bulk/BulkActionBar';
+import { RowCheckbox, SelectAllCheckbox } from '../../bulk/SelectCheckbox';
 import { useToast } from '../../../../contexts/ToastContext';
 import { useUrlState } from '../../../../hooks/useUrlState';
+import useBulkSelection, { useExclusiveSelections } from '../../../../hooks/useBulkSelection';
 import { apiErrorText } from '../../formFeedback';
 import { resolveImageUrl } from '../../../../utils/apiHelpers';
 import { barstoolAdminService } from '../../../../services/barstoolService';
@@ -33,6 +36,11 @@ const ImageTile = ({ url, className = 'h-16 w-16' }) =>
   ) : (
     <div className={`${className} shrink-0 rounded-lg border border-dashed border-dark-600 bg-dark-700`} />
   );
+
+const baseOption = (base) => ({
+  value: String(base.id),
+  label: base.is_active ? base.name : `${base.name} (hidden)`,
+});
 
 const statusLabel = (row) => {
   if (row.enabled === false) return 'Off for this product';
@@ -121,6 +129,7 @@ const BarstoolManagement = () => {
   const [productId, setProductId] = useUrlState('product', null);
   const [baseId, setBaseId] = useUrlState('base', null);
   const [rows, setRows] = useState([]);
+  const [publicEnabled, setPublicEnabled] = useState(true);
   const [enabledCategories, setEnabledCategories] = useState([]);
   const [bases, setBases] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -135,6 +144,7 @@ const BarstoolManagement = () => {
         barstoolAdminService.listBases(),
       ]);
       setRows(productList?.items || []);
+      setPublicEnabled(productList?.public_enabled !== false);
       setEnabledCategories(productList?.enabled_categories || []);
       setBases(baseList || []);
     } catch (err) {
@@ -173,6 +183,67 @@ const BarstoolManagement = () => {
     if (!q) return rows;
     return rows.filter((r) => `${r.product?.name} ${r.product?.model_number}`.toLowerCase().includes(q));
   }, [rows, search]);
+  const productSelection = useBulkSelection(filtered, (row) => row.product_id);
+  const baseSelection = useBulkSelection(bases);
+  useExclusiveSelections(productSelection, baseSelection);
+  const shownProductIds = useMemo(() => filtered.map((row) => row.product_id), [filtered]);
+
+  const productActions = useMemo(() => {
+    const options = bases.map(baseOption);
+    const activeOptions = bases.filter((base) => base.is_active).map(baseOption);
+    return [
+      {
+        label: 'Button',
+        options: [
+          { value: 'follow', label: 'Follow categories' },
+          { value: 'on', label: 'On' },
+          { value: 'off', label: 'Off' },
+        ],
+        run: (ids, value) => barstoolAdminService.batchProducts({ product_ids: ids, button: value }),
+      },
+      {
+        label: 'Remove bases',
+        multiple: true,
+        options,
+        run: (ids, values) => barstoolAdminService.batchProducts({
+          product_ids: ids,
+          remove_base_ids: values.map(Number),
+        }),
+      },
+      {
+        label: 'Add bases',
+        multiple: true,
+        options: activeOptions,
+        run: (ids, values) => barstoolAdminService.batchProducts({
+          product_ids: ids,
+          add_base_ids: values.map(Number),
+        }),
+      },
+      {
+        label: 'Every active base',
+        confirm: true,
+        run: (ids) => barstoolAdminService.batchProducts({ product_ids: ids, bases: 'all' }),
+      },
+      {
+        label: 'Default base',
+        options: [{ value: 'none', label: 'First offered base' }, ...activeOptions],
+        run: (ids, value) => barstoolAdminService.batchProducts({
+          product_ids: ids,
+          ...(value === 'none' ? { clear_default: true } : { default_base_id: Number(value) }),
+        }),
+      },
+    ];
+  }, [bases]);
+  const baseActions = useMemo(() => [
+    { label: 'Show on site', run: (ids) => barstoolAdminService.batchBases({ base_ids: ids, is_active: true }) },
+    { label: 'Hide', tone: 'danger', run: (ids) => barstoolAdminService.batchBases({ base_ids: ids, is_active: false }) },
+    {
+      label: 'Delete',
+      tone: 'danger',
+      confirm: true,
+      run: (ids) => barstoolAdminService.batchBases({ base_ids: ids, delete: true }),
+    },
+  ], []);
 
   const editingBase = baseId === 'new' ? 'new' : baseId ? bases.find((b) => String(b.id) === baseId) : null;
 
@@ -272,10 +343,19 @@ const BarstoolManagement = () => {
           <p className="text-dark-300">
             Turn it on or off per category or subcategory in{' '}
             <Link to="/admin/categories" className="text-primary-400 hover:text-primary-300">Categories</Link>
-            {' '}(Barstool base customizer). Open a product below to narrow its bases, add a cutout, or turn it off for that product.
+            {' '}(Barstool base customizer). Tick several to change them together, or open one to set its images and cutout.
           </p>
         </div>
       </div>
+
+      {!publicEnabled && (
+        <div className="flex items-start gap-3 rounded-xl border border-amber-700/50 bg-amber-900/20 p-4 text-sm text-amber-100">
+          <EyeOff className="mt-0.5 h-5 w-5 shrink-0" />
+          <p>
+            Customers can’t see “Change the base” yet. The buttons, the customize page, and base choices on quotes stay hidden while the barstools are being finished. This screen still works.
+          </p>
+        </div>
+      )}
 
       <div className="inline-flex items-center gap-1 rounded-lg border border-white/[0.07] bg-dark-950/60 p-1" role="tablist">
         {TABS.map(({ key, label, icon }) => {
@@ -324,21 +404,38 @@ const BarstoolManagement = () => {
                 No active bases yet, so no barstool shows “Change the base”. Add bases on the Bases tab.
               </p>
             )}
-            <div className="relative max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dark-400" />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} className={`${INPUT} pl-9`} placeholder="Filter by name or model…" />
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative min-w-[16rem] flex-1 max-w-sm">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dark-400" />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} className={`${INPUT} pl-9`} placeholder="Filter by name or model…" />
+              </div>
+              <label className="flex items-center gap-2 text-sm text-dark-200">
+                <SelectAllCheckbox selection={productSelection} label="Select all shown barstools" />
+                Select shown
+              </label>
             </div>
             <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {filtered.map((row) => {
                 const defaultBase = baseById.get(row.default_base_id);
+                const selected = productSelection.isSelected(row.product_id);
                 return (
-                  <li key={row.product_id}>
+                  <li key={row.product_id} className="relative">
+                    <div className="absolute left-3 top-3 z-10">
+                      <RowCheckbox
+                        selection={productSelection}
+                        id={row.product_id}
+                        orderedIds={shownProductIds}
+                        label={`Select ${row.product?.name || 'barstool'}`}
+                      />
+                    </div>
                     <button
                       type="button"
                       onClick={() => setProductId(String(row.product_id), { push: true })}
-                      className="flex h-full w-full items-center gap-4 rounded-xl border border-dark-700 bg-dark-800 p-3 text-left transition-colors hover:border-dark-500"
+                      className={`flex h-full w-full items-center gap-4 rounded-xl border bg-dark-800 p-3 pl-10 text-left transition-colors hover:border-dark-500 ${
+                        selected ? 'border-primary-500' : 'border-dark-700'
+                      }`}
                     >
-                      <ImageTile url={row.cutout_url || row.product?.primary_image_url || row.product?.thumbnail} className="h-20 w-20" />
+                      <ImageTile url={row.cutout_url || row.photo_url || row.product?.primary_image_url || row.product?.thumbnail} className="h-20 w-20" />
                       <span className="min-w-0 flex-1 space-y-1">
                         <span className="block truncate font-semibold text-dark-50">{row.product?.name}</span>
                         <span className="block text-xs text-dark-300">
@@ -347,7 +444,7 @@ const BarstoolManagement = () => {
                         </span>
                         <span className="block text-xs text-dark-300">
                           {row.base_ids.length ? `${row.base_ids.length} chosen base${row.base_ids.length === 1 ? '' : 's'}` : 'All bases'}
-                          {row.cutout_url ? '' : ' · no cutout'}
+                          {row.cutout_url ? '' : row.photo_url ? ' · no cutout' : ' · no top image yet'}
                         </span>
                         {defaultBase && (
                           <span className="flex items-center gap-1 text-xs text-dark-200">
@@ -374,9 +471,15 @@ const BarstoolManagement = () => {
           </div>
         </Card>
       ) : (
+        <div className="space-y-3">
+        <label className="flex items-center gap-2 text-sm text-dark-200">
+          <SelectAllCheckbox selection={baseSelection} label="Select all bases" />
+          Select all
+        </label>
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {bases.map((base) => (
-            <li key={base.id} className="flex items-center gap-4 rounded-xl border border-dark-700 bg-dark-800 p-3">
+            <li key={base.id} className={`flex items-center gap-3 rounded-xl border bg-dark-800 p-3 ${baseSelection.isSelected(base.id) ? 'border-primary-500' : 'border-dark-700'}`}>
+              <RowCheckbox selection={baseSelection} id={base.id} label={`Select ${base.name}`} />
               <button type="button" onClick={() => setBaseId(String(base.id), { push: true })} className="flex min-w-0 flex-1 items-center gap-4 text-left">
                 <ImageTile url={base.cutout_url || base.photo_url} className="h-20 w-20" />
                 <span className="min-w-0 flex-1 space-y-1">
@@ -399,6 +502,13 @@ const BarstoolManagement = () => {
             </li>
           ))}
         </ul>
+        </div>
+      )}
+
+      {tab === 'tops' ? (
+        <BulkActionBar selection={productSelection} resource="barstools" actions={productActions} onDone={load} noun="barstool" />
+      ) : (
+        <BulkActionBar selection={baseSelection} resource="barstools" actions={baseActions} onDone={load} noun="base" />
       )}
 
       <ProductPickerModal

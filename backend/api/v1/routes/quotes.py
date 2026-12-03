@@ -23,6 +23,7 @@ from backend.api.v1.schemas.quote import (
     CartResponse,
     QuoteWithItems,
 )
+from backend.core import guest_quote_budget
 from backend.database.base import get_db
 from backend.models.company import Company
 from backend.models.quote import QuoteStatus
@@ -451,6 +452,14 @@ async def create_guest_quote_request(
             payload = await request.json()
         except Exception as e:
             raise HTTPException(status_code=400, detail="Invalid JSON body") from e
+
+    # Shared with the site guide and across workers (the middleware limit is
+    # per worker and per path)
+    if not await guest_quote_budget.consume(request.client.host if request.client else "unknown"):
+        raise HTTPException(
+            status_code=429,
+            detail="Too many quote requests from this connection. Please try again later.",
+        )
 
     try:
         quote_data = GuestQuoteRequest(**payload)

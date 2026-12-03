@@ -8,7 +8,7 @@ settings here override that for one product. Writes bump the catalog version
 """
 
 import logging
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
@@ -17,7 +17,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.api.dependencies import get_current_admin
 from backend.database.base import get_db
 from backend.models.company import AdminUser
-from backend.services.barstool_service import NUDGE_LIMIT, BarstoolService
+from backend.services.barstool_service import (
+    NUDGE_LIMIT,
+    SCALE_DEFAULT,
+    SCALE_MAX,
+    SCALE_MIN,
+    BarstoolService,
+)
 from backend.services.cache_service import cache_service
 
 logger = logging.getLogger(__name__)
@@ -32,6 +38,8 @@ class BaseCreate(BaseModel):
     photo_url: Optional[str] = Field(None, max_length=500)
     cutout_url: Optional[str] = Field(None, max_length=500)
     nudge_y: int = Field(0, ge=-NUDGE_LIMIT, le=NUDGE_LIMIT)
+    nudge_x: int = Field(0, ge=-NUDGE_LIMIT, le=NUDGE_LIMIT)
+    scale: int = Field(SCALE_DEFAULT, ge=SCALE_MIN, le=SCALE_MAX)
     is_active: bool = True
     display_order: int = 0
 
@@ -43,15 +51,38 @@ class BaseUpdate(BaseModel):
     photo_url: Optional[str] = Field(None, max_length=500)
     cutout_url: Optional[str] = Field(None, max_length=500)
     nudge_y: Optional[int] = Field(None, ge=-NUDGE_LIMIT, le=NUDGE_LIMIT)
+    nudge_x: Optional[int] = Field(None, ge=-NUDGE_LIMIT, le=NUDGE_LIMIT)
+    scale: Optional[int] = Field(None, ge=SCALE_MIN, le=SCALE_MAX)
     is_active: Optional[bool] = None
     display_order: Optional[int] = None
+
+
+class ProductBatchUpdate(BaseModel):
+    product_ids: List[int] = Field(..., min_length=1, max_length=500)
+    # follow = inherit from categories
+    button: Optional[Literal["follow", "on", "off"]] = None
+    # "all" clears a product's own base list
+    bases: Optional[Literal["all"]] = None
+    add_base_ids: Optional[List[int]] = None
+    remove_base_ids: Optional[List[int]] = None
+    default_base_id: Optional[int] = None
+    clear_default: bool = False
+
+
+class BaseBatchUpdate(BaseModel):
+    base_ids: List[int] = Field(..., min_length=1, max_length=500)
+    is_active: Optional[bool] = None
+    delete: bool = False
 
 
 class ProductSettingsUpdate(BaseModel):
     # None follows the product's categories
     enabled: Optional[bool] = None
+    photo_url: Optional[str] = Field(None, max_length=500)
     cutout_url: Optional[str] = Field(None, max_length=500)
     nudge_y: Optional[int] = Field(None, ge=-NUDGE_LIMIT, le=NUDGE_LIMIT)
+    nudge_x: Optional[int] = Field(None, ge=-NUDGE_LIMIT, le=NUDGE_LIMIT)
+    scale: Optional[int] = Field(None, ge=SCALE_MIN, le=SCALE_MAX)
     # Replaces the product's base list, in display order; [] = every active base
     base_ids: Optional[List[int]] = None
     default_base_id: Optional[int] = None
@@ -107,6 +138,30 @@ async def list_products(
 ):
     """Products in base-customizer categories, plus products with their own settings"""
     return await BarstoolService.list_products(db, search)
+
+
+@router.post("/products/batch")
+async def batch_update_products(
+    body: ProductBatchUpdate,
+    admin: AdminUser = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """One change applied to every selected barstool"""
+    result = await BarstoolService.batch_update_products(db, body.model_dump(exclude_unset=True))
+    await cache_service.invalidate_all_products()
+    return result
+
+
+@router.post("/bases/batch")
+async def batch_update_bases(
+    body: BaseBatchUpdate,
+    admin: AdminUser = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Show, hide, or delete every selected base"""
+    result = await BarstoolService.batch_update_bases(db, body.model_dump(exclude_unset=True))
+    await cache_service.invalidate_all_products()
+    return result
 
 
 @router.get("/products/{product_id}")

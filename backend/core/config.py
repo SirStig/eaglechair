@@ -209,6 +209,24 @@ class Settings(BaseSettings):
     GEMINI_FAST_MODEL: str = "gemini-3.5-flash-lite"  # chat titles + memory extraction
     GEMINI_THINKING_LEVEL: str = "high"  # medium | high (minimal/low are raised to high)
 
+    # Public site chat guide (services/support_chat). Separate from the admin
+    # assistant: the model only classifies free text into an allowlisted
+    # action; every word customers see comes from fixed templates.
+    SUPPORT_CHAT_ENABLED: bool = True
+    # Without a key the guide still works: buttons, fields and keyword search
+    # only, and ambiguous text goes straight to product search
+    OPENROUTER_API_KEY: Optional[str] = None
+    OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
+    # Pin one model that supports strict json_schema on ZDR endpoints
+    SUPPORT_CHAT_MODEL: str = "google/gemini-2.5-flash-lite"
+    SUPPORT_CHAT_MODEL_TIMEOUT: float = 8.0  # seconds; a timeout shows the fallback
+    # Hard spend caps (model calls), on top of an OpenRouter budget alert
+    SUPPORT_CHAT_MODEL_CALLS_PER_SESSION: int = 25
+    SUPPORT_CHAT_MODEL_CALLS_PER_DAY: int = 3000
+    SUPPORT_CHAT_SESSION_TTL_SECONDS: int = 1800
+    SUPPORT_CHAT_TURNS_PER_IP: int = 120  # per 10 minutes, shared across workers
+    SUPPORT_CHAT_EVENT_RETENTION_DAYS: int = 30
+
     # AWS Configuration (for media storage)
     AWS_ACCESS_KEY_ID: Optional[str] = None
     AWS_SECRET_ACCESS_KEY: Optional[str] = None
@@ -266,6 +284,10 @@ class Settings(BaseSettings):
     # images for crawlers that don't run JavaScript (see seo_prerender.py)
     SEO_PRERENDER_ENABLED: bool = True
     SEO_PRERENDER_INTERVAL_SECONDS: int = 60
+
+    # Barstool "Change the base" on the public site (buttons, customize page,
+    # base choice on quotes). Admin barstool screens work either way.
+    BARSTOOL_CUSTOMIZER_PUBLIC: bool = False
 
     # Site analytics
     # Optional MaxMind GeoLite2 City/Country .mmdb file for visitor country /

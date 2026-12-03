@@ -46,6 +46,9 @@ from backend.models.media import MediaVersion
 # Site analytics
 from backend.models.analytics import AnalyticsEvent
 
+# Public site chat guide audit
+from backend.models.support_chat import SupportChatEvent
+
 # Product models
 from backend.models.chair import (
     Category,
@@ -153,4 +156,5 @@ __all__ = [
     "MediaVersion",
     # Site analytics
     "AnalyticsEvent",
+    "SupportChatEvent",
 ]

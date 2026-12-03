@@ -7,8 +7,8 @@ import { AdminPage, AdminPageHeader } from '../../ui/AdminPage';
 import { FieldError, useFormFeedback } from '../../formFeedback.jsx';
 import { requiredErrors } from '../../formFeedback';
 import { barstoolAdminService } from '../../../../services/barstoolService';
-import { NudgeField } from './barstoolAdminUi';
-import { CUTOUT_HELP, INPUT, LABEL, stageBase, stageTop } from './barstoolAdmin';
+import { PlacementFields } from './barstoolAdminUi';
+import { CUTOUT_HELP, INPUT, LABEL, movedPlacement, stageBase, stageTop } from './barstoolAdmin';
 
 const centsToDollars = (cents) => (cents ? (cents / 100).toFixed(2) : '');
 
@@ -24,6 +24,8 @@ const BarstoolBaseEditor = ({ base, tops, onBack, onSave }) => {
     photo_url: base?.photo_url || '',
     cutout_url: base?.cutout_url || '',
     nudge_y: base?.nudge_y || 0,
+    nudge_x: base?.nudge_x || 0,
+    scale: base?.scale || 100,
     is_active: base?.is_active !== false,
   });
   // Barstools offering this base: every one without its own base list, plus lists that include it
@@ -43,6 +45,7 @@ const BarstoolBaseEditor = ({ base, tops, onBack, onSave }) => {
     feedback.clear(field);
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
+  const updatePlacement = (changes) => setFormData((prev) => ({ ...prev, ...changes }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -61,6 +64,8 @@ const BarstoolBaseEditor = ({ base, tops, onBack, onSave }) => {
       photo_url: formData.photo_url || null,
       cutout_url: formData.cutout_url || null,
       nudge_y: formData.nudge_y,
+      nudge_x: formData.nudge_x,
+      scale: formData.scale,
       is_active: formData.is_active,
     };
     try {
@@ -149,12 +154,9 @@ const BarstoolBaseEditor = ({ base, tops, onBack, onSave }) => {
               />
             </div>
 
-            <NudgeField
-              id="base-nudge"
-              value={formData.nudge_y}
-              onChange={(v) => handleChange('nudge_y', v)}
-              disabled={saving}
-            />
+            {formData.cutout_url && (
+              <PlacementFields id="base" value={formData} onChange={updatePlacement} disabled={saving} />
+            )}
 
             <label className="flex cursor-pointer items-center gap-2">
               <input
@@ -181,7 +183,9 @@ const BarstoolBaseEditor = ({ base, tops, onBack, onSave }) => {
           <div className="space-y-4">
             <div>
               <h2 className="font-serif text-lg font-bold text-dark-50">Preview</h2>
-              <p className="text-xs text-dark-300">Unsaved changes show here. The dashed line is the seat joint.</p>
+              <p className="text-xs text-dark-300">
+                Unsaved changes show here. The base hangs from the dashed joint line; size and drag it until it meets the top.
+              </p>
             </div>
             {previewChoices.length > 0 && (
               <div>
@@ -204,6 +208,7 @@ const BarstoolBaseEditor = ({ base, tops, onBack, onSave }) => {
               top={stageTop(previewTop?.product, previewTop)}
               base={stageBase(formData)}
               showGuide
+              onMoveBase={saving ? undefined : (moved) => updatePlacement(movedPlacement(moved))}
             />
             {base && (
               <p className="text-xs text-dark-300">

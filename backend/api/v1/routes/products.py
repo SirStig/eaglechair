@@ -1275,20 +1275,20 @@ async def get_product_variations(
             var_dict["finish"] = {
                 "id": variation.finish.id,
                 "name": variation.finish.name,
-                "type": variation.finish.finish_type.value if variation.finish.finish_type else None
+                "type": variation.finish.finish_type
             }
         if variation.upholstery:
             var_dict["upholstery"] = {
                 "id": variation.upholstery.id,
                 "name": variation.upholstery.name,
-                "material_type": variation.upholstery.material_type.value if variation.upholstery.material_type else None
+                "material_type": variation.upholstery.material_type
             }
         if variation.color:
             var_dict["color"] = {
                 "id": variation.color.id,
                 "name": variation.color.name,
                 "hex_code": variation.color.hex_value,  # Color model uses hex_value, not hex_code
-                "category": variation.color.category.value if variation.color.category else None
+                "category": variation.color.category
             }
         if hasattr(variation, 'families') and variation.families:
             var_dict["families"] = [{"id": f.id, "name": f.name, "slug": f.slug} for f in variation.families]

@@ -168,6 +168,8 @@ _GATED_SECTIONS = {
     "admins": Permission.MANAGE_ADMINS,
     "audit-log": Permission.VIEW_AUDIT,
     "time-machine": Permission.TIME_MACHINE,
+    # Site guide turns (redacted customer messages)
+    "support-chat": Permission.EDIT_SALES,
 }
 
 # Writes that only render or read

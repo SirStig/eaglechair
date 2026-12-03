@@ -29,6 +29,7 @@ os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["REDIS_URL"] = "redis://127.0.0.1:1/0"
 os.environ["ENABLE_CACHE"] = "false"
 os.environ["SEO_PRERENDER_ENABLED"] = "false"
+os.environ["BARSTOOL_CUSTOMIZER_PUBLIC"] = "true"
 
 import pytest
 import pytest_asyncio

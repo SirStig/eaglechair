@@ -893,8 +893,11 @@ class BarstoolBase(Base):
     photo_url = Column(String(500), nullable=True)
     # Transparent PNG, stacked under a top cutout on the customize page
     cutout_url = Column(String(500), nullable=True)
-    # Vertical offset of the cutout, percent of stage height
+    # Cutout offsets, percent of stage height / width
     nudge_y = Column(Integer, default=0, nullable=False)
+    nudge_x = Column(Integer, default=0, nullable=False)
+    # Cutout height, percent of its default slot (half the stage)
+    scale = Column(Integer, default=100, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
     display_order = Column(Integer, default=0, nullable=False)
 
@@ -906,7 +909,7 @@ class BarstoolTop(Base):
     """
     Per-product barstool settings. Products in a category with
     base_customizer on are customizable without a row; a row only overrides
-    that product: on/off, its top cutout and nudge, a narrower base list
+    that product: on/off, its top photo, cutout and placement, a narrower base list
     (no links = every active base), and the default base.
     """
 
@@ -919,8 +922,12 @@ class BarstoolTop(Base):
     product = relationship("Chair")
     # NULL follows the product's categories
     enabled = Column(Boolean, nullable=True)
+    # Seat-only photo; the catalog photos show the whole stool
+    photo_url = Column(String(500), nullable=True)
     cutout_url = Column(String(500), nullable=True)
     nudge_y = Column(Integer, default=0, nullable=False)
+    nudge_x = Column(Integer, default=0, nullable=False)
+    scale = Column(Integer, default=100, nullable=False)
     default_base_id = Column(
         Integer, ForeignKey("barstool_bases.id", ondelete="SET NULL"), nullable=True
     )

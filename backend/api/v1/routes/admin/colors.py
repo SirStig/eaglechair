@@ -8,11 +8,12 @@ import logging
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.dependencies import get_current_admin
+from backend.api.v1.schemas.admin import blank_to_none
 from backend.database.base import get_db
 from backend.models.chair import Color
 from backend.models.company import AdminUser
@@ -33,6 +34,8 @@ class ReorderBody(BaseModel):
 
 # Pydantic schemas
 class ColorCreate(BaseModel):
+    _blank_code = field_validator("color_code", mode="before")(blank_to_none)
+
     name: str
     color_code: Optional[str] = None
     hex_value: Optional[str] = None
@@ -43,6 +46,8 @@ class ColorCreate(BaseModel):
 
 
 class ColorUpdate(BaseModel):
+    _blank_code = field_validator("color_code", mode="before")(blank_to_none)
+
     name: Optional[str] = None
     color_code: Optional[str] = None
     hex_value: Optional[str] = None

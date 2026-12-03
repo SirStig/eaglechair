@@ -5,6 +5,8 @@ import Footer from './Footer';
 import { useAuthStore } from '../../store/authStore';
 import { useCartStore } from '../../store/cartStore';
 import { loadContentData } from '../../utils/contentDataLoader';
+import { SupportChatProvider } from '../support/SupportChatProvider';
+import SupportChat from '../support/SupportChat';
 
 const Layout = () => {
   // Note: no blanket image preloading here. It competed with the hero (LCP)
@@ -59,7 +61,11 @@ const Layout = () => {
     }
   };
 
+  // The site guide's provider lives here: Layout stays mounted across public
+  // routes, so the thread survives following a product link. Admin and auth
+  // pages render outside Layout and never show the guide.
   return (
+    <SupportChatProvider isMobileMenuOpen={isMobileMenuOpen}>
     <div className="flex flex-col min-h-screen bg-dark-800">
       <Header isMobileMenuOpen={isMobileMenuOpen} setIsMobileMenuOpen={setIsMobileMenuOpen} />
       <MobileMenu 
@@ -76,7 +82,9 @@ const Layout = () => {
         <Outlet />
       </main>
       <Footer />
+      <SupportChat />
     </div>
+    </SupportChatProvider>
   );
 };
 

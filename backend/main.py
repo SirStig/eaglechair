@@ -261,6 +261,13 @@ async def lifespan(app: FastAPI):
 
         history_task = asyncio.create_task(purge_loop())
 
+    # Site guide: drop audit events past their retention window
+    guide_purge_task = None
+    if settings.SUPPORT_CHAT_ENABLED and not settings.TESTING:
+        from backend.services.support_chat.retention import purge_loop as guide_purge_loop
+
+        guide_purge_task = asyncio.create_task(guide_purge_loop())
+
     logger.info(f"🎯 API v1 available at: {settings.API_V1_PREFIX}")
     logger.info("✨ EagleChair API is ready!")
 
@@ -275,6 +282,8 @@ async def lifespan(app: FastAPI):
         digest_task.cancel()
     if history_task is not None:
         history_task.cancel()
+    if guide_purge_task is not None:
+        guide_purge_task.cancel()
 
     try:
         # Close cache connections first

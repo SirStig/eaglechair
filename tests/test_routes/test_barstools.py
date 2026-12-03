@@ -226,6 +226,29 @@ class TestBarstoolCart:
 @pytest.mark.products
 class TestBarstoolStorefront:
     @pytest.mark.asyncio
+    async def test_public_switch_off_hides_everything_but_admin(
+        self, async_client: AsyncClient, db_session: AsyncSession, admin_headers, monkeypatch
+    ):
+        from backend.core.config import settings
+
+        monkeypatch.setattr(settings, "BARSTOOL_CUSTOMIZER_PUBLIC", False)
+        stools = await _stool_category(db_session)
+        stool = await create_chair(db_session, category_id=stools.id, slug="hidden-stool")
+        base = await _base(db_session, "Pedestal")
+        await db_session.commit()
+
+        detail = await async_client.get(f"/api/v1/products/{stool.id}")
+        assert detail.json()["can_customize_base"] is False
+        assert (await async_client.get("/api/v1/barstools/tops")).status_code == 404
+        assert (await async_client.get("/api/v1/barstools/tops/hidden-stool")).status_code == 404
+        with pytest.raises(Exception, match="not available"):
+            await BarstoolService.resolve_base(db_session, stool.id, base.id)
+
+        listing = (await async_client.get("/api/v1/admin/barstools/products", headers=admin_headers)).json()
+        assert [r["product_id"] for r in listing["items"]] == [stool.id]
+        assert listing["items"][0]["is_customizable"] is True
+
+    @pytest.mark.asyncio
     async def test_products_flag_follows_categories(
         self, async_client: AsyncClient, db_session: AsyncSession
     ):
@@ -386,6 +409,133 @@ class TestBarstoolAdmin:
         )
         assert response.status_code == 201
         assert response.json()["slug"] == "pedestal"
+        assert response.json()["scale"] == 100
+
+        response = await async_client.put(
+            f"/api/v1/admin/barstools/bases/{response.json()['id']}",
+            json={"scale": 140, "nudge_x": -6},
+            headers=admin_headers,
+        )
+        assert (response.json()["scale"], response.json()["nudge_x"], response.json()["nudge_y"]) == (140, -6, 3)
+
+        response = await async_client.post(
+            "/api/v1/admin/barstools/bases",
+            json={"name": "Huge", "scale": 900},
+            headers=admin_headers,
+        )
+        assert response.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_top_photo_and_placement(
+        self, async_client: AsyncClient, db_session: AsyncSession, admin_headers
+    ):
+        stools = await _stool_category(db_session)
+        stool = await create_chair(db_session, category_id=stools.id, slug="placed-stool")
+        await _base(db_session, "Pedestal")
+        await db_session.commit()
+
+        response = await async_client.put(
+            f"/api/v1/admin/barstools/products/{stool.id}",
+            json={"photo_url": "/uploads/images/barstools/seat.jpg", "scale": 70, "nudge_x": 5, "nudge_y": -3},
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+        saved = response.json()
+        assert saved["photo_url"] == "/uploads/images/barstools/seat.jpg"
+        assert (saved["scale"], saved["nudge_x"], saved["nudge_y"]) == (70, 5, -3)
+
+        public = (await async_client.get("/api/v1/barstools/tops/placed-stool")).json()
+        assert public["photo_url"] == "/uploads/images/barstools/seat.jpg"
+        assert (public["scale"], public["nudge_x"]) == (70, 5)
+        assert {"scale", "nudge_x", "nudge_y"} <= set(public["bases"][0])
+
+        # A size change alone is the product's own setting and keeps the row
+        response = await async_client.put(
+            f"/api/v1/admin/barstools/products/{stool.id}",
+            json={"photo_url": None, "nudge_x": 0, "nudge_y": 0},
+            headers=admin_headers,
+        )
+        assert response.json()["scale"] == 70
+        response = await async_client.put(
+            f"/api/v1/admin/barstools/products/{stool.id}",
+            json={"scale": 100},
+            headers=admin_headers,
+        )
+        rows = (await db_session.execute(
+            select(BarstoolTop).where(BarstoolTop.product_id == stool.id)
+        )).scalars().all()
+        assert rows == []
+
+    @pytest.mark.asyncio
+    async def test_batch_edits_products_and_bases(
+        self, async_client: AsyncClient, db_session: AsyncSession, admin_headers
+    ):
+        stools = await _stool_category(db_session)
+        open_stool = await create_chair(db_session, category_id=stools.id, name="Open")
+        listed = await create_chair(db_session, category_id=stools.id, name="Listed")
+        pedestal = await _base(db_session, "Pedestal")
+        four_leg = await _base(db_session, "Four Leg")
+        wood = await _base(db_session, "Wood")
+        await _settings(db_session, listed, [pedestal, four_leg])
+        await db_session.commit()
+
+        listing = (await async_client.get("/api/v1/admin/barstools/products", headers=admin_headers)).json()
+        assert listing["public_enabled"] is True
+
+        response = await async_client.post(
+            "/api/v1/admin/barstools/products/batch",
+            json={"product_ids": [open_stool.id, listed.id], "remove_base_ids": [pedestal.id]},
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+        assert response.json()["updated"] == 2
+        rows = {
+            row["product_id"]: row["base_ids"]
+            for row in (await async_client.get("/api/v1/admin/barstools/products", headers=admin_headers)).json()["items"]
+        }
+        assert rows[open_stool.id] == [four_leg.id, wood.id]
+        assert rows[listed.id] == [four_leg.id]
+
+        response = await async_client.post(
+            "/api/v1/admin/barstools/products/batch",
+            json={"product_ids": [listed.id], "remove_base_ids": [four_leg.id]},
+            headers=admin_headers,
+        )
+        assert response.status_code == 422
+        still = (await async_client.get(
+            f"/api/v1/admin/barstools/products/{listed.id}", headers=admin_headers
+        )).json()
+        assert still["base_ids"] == [four_leg.id]
+
+        response = await async_client.post(
+            "/api/v1/admin/barstools/products/batch",
+            json={"product_ids": [open_stool.id, listed.id], "button": "off", "bases": "all"},
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+        off = (await async_client.get(
+            f"/api/v1/admin/barstools/products/{listed.id}", headers=admin_headers
+        )).json()
+        assert off["enabled"] is False
+        assert off["base_ids"] == []
+
+        response = await async_client.post(
+            "/api/v1/admin/barstools/bases/batch",
+            json={"base_ids": [wood.id], "is_active": False},
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+        bases = (await async_client.get("/api/v1/admin/barstools/bases", headers=admin_headers)).json()
+        assert next(base["is_active"] for base in bases if base["id"] == wood.id) is False
+
+        response = await async_client.post(
+            "/api/v1/admin/barstools/bases/batch",
+            json={"base_ids": [wood.id], "delete": True},
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+        bases = (await async_client.get("/api/v1/admin/barstools/bases", headers=admin_headers)).json()
+        assert wood.id not in {base["id"] for base in bases}
 
     @pytest.mark.asyncio
     async def test_deleting_base_unlinks_it(

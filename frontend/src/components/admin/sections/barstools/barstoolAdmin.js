@@ -1,11 +1,13 @@
-export const NUDGE_LIMIT = 40;
+export { BARSTOOL_NUDGE_LIMIT as NUDGE_LIMIT } from '../../../barstools/BarstoolStage';
+export const SCALE_MIN = 20;
+export const SCALE_MAX = 200;
 
 export const INPUT =
   'w-full px-4 py-2 bg-dark-700 border border-dark-600 rounded-lg text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none transition-all';
 export const LABEL = 'block text-sm font-medium text-dark-200 mb-2';
 
 export const CUTOUT_HELP =
-  'Transparent PNG. Shoot the top and base from the same angle and scale, export both on the same canvas size, and line the seat joint up with the guide.';
+  'Transparent PNG cropped close to the part. Shoot the top and base from the same angle, then use size and position below to line them up on the joint.';
 
 export const formatAddOn = (cents) => {
   const value = (cents || 0) / 100;
@@ -49,15 +51,28 @@ export const baseCustomizerSource = (tree, categoryIds, subcategoryIds) => {
   return onCat ? categories.get(onCat).name : null;
 };
 
-/** Stage shape for BarstoolStage from a top record (admin or public) */
-export const stageTop = (product, top) => ({
+const placement = (record) => ({
+  nudge: record?.nudge_y || 0,
+  nudgeX: record?.nudge_x || 0,
+  scale: record?.scale || 100,
+});
+
+/**
+ * Stage shape for BarstoolStage from a top record (admin or public). The
+ * top's own photo wins over `fallbackPhoto`, which defaults to the catalog
+ * photo of the whole stool.
+ */
+export const stageTop = (product, top, fallbackPhoto) => ({
   name: product?.name,
   cutoutUrl: top?.cutout_url || null,
-  photoUrl: product?.primary_image_url || product?.thumbnail || null,
-  nudge: top?.nudge_y || 0,
+  photoUrl: top?.photo_url || fallbackPhoto || product?.primary_image_url || product?.thumbnail || null,
+  ...placement(top),
 });
 
 export const stageBase = (base) =>
   base
-    ? { name: base.name, cutoutUrl: base.cutout_url || null, photoUrl: base.photo_url || null, nudge: base.nudge_y || 0 }
+    ? { name: base.name, cutoutUrl: base.cutout_url || null, photoUrl: base.photo_url || null, ...placement(base) }
     : null;
+
+/** Stage drag result back into record fields */
+export const movedPlacement = ({ nudge, nudgeX }) => ({ nudge_y: nudge, nudge_x: nudgeX });

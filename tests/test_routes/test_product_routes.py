@@ -11,7 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tests.factories import (
     create_category,
     create_chair,
+    create_color,
     create_finish,
+    create_product_variation,
     create_upholstery,
 )
 
@@ -347,3 +349,24 @@ class TestProductRoutes:
         upholstery_names = [u["name"] for u in data]
         assert "Leather" in upholstery_names
         assert "Fabric" in upholstery_names
+
+    @pytest.mark.asyncio
+    async def test_get_variations_with_finish_upholstery_and_color(
+        self, async_client: AsyncClient, db_session: AsyncSession
+    ):
+        """Variations carrying a finish, upholstery and color serialize their names and types."""
+        product = await create_chair(db_session)
+        finish = await create_finish(db_session, name="Black Powder", finish_type="Powder Coat")
+        upholstery = await create_upholstery(db_session, name="Ostrich", material_type="Vinyl")
+        color = await create_color(db_session, name="Camel", category="fabric")
+        await create_product_variation(
+            db_session, product.id, finish_id=finish.id, upholstery_id=upholstery.id, color_id=color.id
+        )
+
+        response = await async_client.get(f"/api/v1/products/{product.id}/variations")
+
+        assert response.status_code == 200
+        variation = response.json()["variations"][0]
+        assert variation["finish"]["type"] == "Powder Coat"
+        assert variation["upholstery"]["material_type"] == "Vinyl"
+        assert variation["color"]["category"] == "fabric"

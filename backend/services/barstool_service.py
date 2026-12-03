@@ -16,6 +16,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from backend.core.config import settings
 from backend.core.exceptions import ResourceNotFoundError, ValidationError
 from backend.models.chair import (
     BarstoolBase,
@@ -34,25 +35,36 @@ from backend.utils.slug import ensure_unique_slug, slugify
 logger = logging.getLogger(__name__)
 
 NUDGE_LIMIT = 40
+SCALE_MIN = 20
+SCALE_MAX = 200
+SCALE_DEFAULT = 100
 
 
 def _clamp_nudge(value: Optional[int]) -> int:
     return max(-NUDGE_LIMIT, min(NUDGE_LIMIT, int(value or 0)))
 
 
-def serialize_base(base: BarstoolBase) -> dict[str, Any]:
+def _clamp_scale(value: Optional[int]) -> int:
+    return max(SCALE_MIN, min(SCALE_MAX, int(value or SCALE_DEFAULT)))
+
+
+def _placement(obj) -> dict[str, Any]:
+    if obj is None:
+        return {"nudge_y": 0, "nudge_x": 0, "scale": SCALE_DEFAULT}
     return {
-        "id": base.id,
-        "name": base.name,
-        "slug": base.slug,
-        "description": base.description,
-        "price_adjustment": base.price_adjustment,
-        "photo_url": base.photo_url,
-        "cutout_url": base.cutout_url,
-        "nudge_y": base.nudge_y,
-        "is_active": base.is_active,
-        "display_order": base.display_order,
+        "nudge_y": obj.nudge_y or 0,
+        "nudge_x": obj.nudge_x or 0,
+        "scale": obj.scale or SCALE_DEFAULT,
     }
+
+
+def _set_placement(obj, data: dict[str, Any]) -> None:
+    if "nudge_y" in data:
+        obj.nudge_y = _clamp_nudge(data["nudge_y"])
+    if "nudge_x" in data:
+        obj.nudge_x = _clamp_nudge(data["nudge_x"])
+    if "scale" in data:
+        obj.scale = _clamp_scale(data["scale"])
 
 
 def _public_base(base: BarstoolBase) -> dict[str, Any]:
@@ -64,7 +76,15 @@ def _public_base(base: BarstoolBase) -> dict[str, Any]:
         "price_adjustment": base.price_adjustment,
         "photo_url": base.photo_url,
         "cutout_url": base.cutout_url,
-        "nudge_y": base.nudge_y,
+        **_placement(base),
+    }
+
+
+def serialize_base(base: BarstoolBase) -> dict[str, Any]:
+    return {
+        **_public_base(base),
+        "is_active": base.is_active,
+        "display_order": base.display_order,
     }
 
 
@@ -295,26 +315,28 @@ class BarstoolService:
     async def customizable_product_ids(db: AsyncSession, product_ids: Iterable[int]) -> set[int]:
         """Of `product_ids`, those that offer "Change the base" with at least one active base"""
         ids = {pid for pid in product_ids if pid is not None}
-        if not ids:
+        if not ids or not settings.BARSTOOL_CUSTOMIZER_PUBLIC:
             return set()
         scope = await _load_scope(db)
         memberships = await _memberships(db, ids)
-        settings = await _settings(db, ids)
+        saved = await _settings(db, ids)
         active = await _active_bases(db)
         return {
             pid for pid in ids
-            if _is_on(settings.get(pid), scope.source(*memberships[pid]))
-            and _bases_for(settings.get(pid), active)
+            if _is_on(saved.get(pid), scope.source(*memberships[pid]))
+            and _bases_for(saved.get(pid), active)
         }
 
     @staticmethod
     async def list_public_tops(db: AsyncSession) -> list[dict[str, Any]]:
+        if not settings.BARSTOOL_CUSTOMIZER_PUBLIC:
+            raise ResourceNotFoundError(resource_type="Barstool customizer", resource_id="tops")
         scope = await _load_scope(db)
         candidates = await _candidate_ids(db, scope, active_only=True)
         customizable = await BarstoolService.customizable_product_ids(db, candidates)
         if not customizable:
             return []
-        settings = await _settings(db, customizable)
+        saved = await _settings(db, customizable)
         active = await _active_bases(db)
         products = (await db.execute(
             select(Chair).options(*_product_options())
@@ -323,11 +345,11 @@ class BarstoolService:
         )).scalars().all()
         tops = []
         for product in products:
-            bases = _bases_for(settings.get(product.id), active)
+            bases = _bases_for(saved.get(product.id), active)
             tops.append({
                 "id": product.id,
                 "product": _product_summary(product),
-                "default_base_id": _default_base_id(settings.get(product.id), bases),
+                "default_base_id": _default_base_id(saved.get(product.id), bases),
                 "base_count": len(bases),
             })
         return tops
@@ -358,8 +380,9 @@ class BarstoolService:
         )).scalars().all()
         return {
             "id": product.id,
+            "photo_url": top.photo_url if top else None,
             "cutout_url": top.cutout_url if top else None,
-            "nudge_y": top.nudge_y if top else 0,
+            **_placement(top),
             "default_base_id": _default_base_id(top, bases),
             "product": _product_summary(product),
             "variations": [_public_variation(v) for v in variations],
@@ -416,6 +439,8 @@ class BarstoolService:
             photo_url=data.get("photo_url"),
             cutout_url=data.get("cutout_url"),
             nudge_y=_clamp_nudge(data.get("nudge_y")),
+            nudge_x=_clamp_nudge(data.get("nudge_x")),
+            scale=_clamp_scale(data.get("scale")),
             is_active=data.get("is_active", True),
             display_order=int(data.get("display_order") or 0),
         )
@@ -441,8 +466,7 @@ class BarstoolService:
                 setattr(base, field, data[field])
         if "price_adjustment" in data:
             base.price_adjustment = int(data["price_adjustment"] or 0)
-        if "nudge_y" in data:
-            base.nudge_y = _clamp_nudge(data["nudge_y"])
+        _set_placement(base, data)
         if "display_order" in data:
             base.display_order = int(data["display_order"] or 0)
         await db.commit()
@@ -494,8 +518,9 @@ class BarstoolService:
                 "enabled": top.enabled if top else None,
                 "category_source": source,
                 "is_customizable": bool(enabled and bases and product.is_active),
+                "photo_url": top.photo_url if top else None,
                 "cutout_url": top.cutout_url if top else None,
-                "nudge_y": top.nudge_y if top else 0,
+                **_placement(top),
                 # Empty = every active base
                 "base_ids": [link.base_id for link in top.base_links] if top else [],
                 "default_base_id": _default_base_id(top, bases),
@@ -520,6 +545,7 @@ class BarstoolService:
         category_ids, subcategory_ids = scope.enabled_ids()
         return {
             "items": await BarstoolService._admin_rows(db, products, scope),
+            "public_enabled": settings.BARSTOOL_CUSTOMIZER_PUBLIC,
             "enabled_categories": sorted(
                 [scope.names[("category", cid)] for cid in category_ids]
                 + [scope.names[("subcategory", sid)] for sid in subcategory_ids]
@@ -552,22 +578,23 @@ class BarstoolService:
     async def save_product(db: AsyncSession, product_id: int, data: dict[str, Any]) -> dict[str, Any]:
         """
         Update a product's barstool settings. A product left with nothing of
-        its own (follows its categories, no cutout, all bases) keeps no row.
+        its own (follows its categories, no images, default placement, all
+        bases) keeps no row.
         """
         if not await db.get(Chair, product_id):
             raise ResourceNotFoundError(resource_type="Product", resource_id=product_id)
         top = (await _settings(db, [product_id])).get(product_id)
         if top is None:
-            top = BarstoolTop(product_id=product_id, nudge_y=0)
+            top = BarstoolTop(product_id=product_id, nudge_y=0, nudge_x=0, scale=SCALE_DEFAULT)
             db.add(top)
             await db.flush()
 
         if "enabled" in data:
             top.enabled = data["enabled"]
-        if "cutout_url" in data:
-            top.cutout_url = data["cutout_url"] or None
-        if "nudge_y" in data:
-            top.nudge_y = _clamp_nudge(data["nudge_y"])
+        for field in ("photo_url", "cutout_url"):
+            if field in data:
+                setattr(top, field, data[field] or None)
+        _set_placement(top, data)
 
         base_ids = None
         if data.get("base_ids") is not None:
@@ -593,10 +620,109 @@ class BarstoolService:
             top.default_base_id = base_ids[0]
 
         if (
-            top.enabled is None and not top.cutout_url and not top.nudge_y
+            top.enabled is None and not top.photo_url and not top.cutout_url
+            and _placement(top) == _placement(None)
             and not base_ids and top.default_base_id is None
         ):
             await db.execute(delete(BarstoolTopBase).where(BarstoolTopBase.top_id == top.id))
             await db.execute(delete(BarstoolTop).where(BarstoolTop.id == top.id))
         await db.commit()
         return await BarstoolService.get_product(db, product_id)
+
+    @staticmethod
+    async def batch_update_products(db: AsyncSession, data: dict[str, Any]) -> dict[str, Any]:
+        """
+        Apply one change to many products: the button, the base list, or the
+        default base. Removing a base from a product that offers every active
+        base turns that into its own list minus the removed ones. A removal
+        that would leave a product with no bases is rejected before anything
+        is saved.
+        """
+        product_ids = list(dict.fromkeys(int(pid) for pid in data.get("product_ids") or []))
+        if not product_ids:
+            raise ValidationError("Choose at least one barstool")
+        names = dict((await db.execute(
+            select(Chair.id, Chair.name).where(Chair.id.in_(product_ids))
+        )).all())
+        missing = [pid for pid in product_ids if pid not in names]
+        if missing:
+            raise ValidationError(f"Unknown product id(s): {', '.join(map(str, missing))}")
+
+        button = data.get("button")
+        offer_all = data.get("bases") == "all"
+        add_ids = await BarstoolService._validate_base_ids(db, data.get("add_base_ids") or [])
+        remove_ids = set(await BarstoolService._validate_base_ids(db, data.get("remove_base_ids") or []))
+        clear_default = bool(data.get("clear_default"))
+        default_id = data.get("default_base_id")
+        if default_id is not None:
+            await BarstoolService._validate_base_ids(db, [default_id])
+        if button is None and not offer_all and not add_ids and not remove_ids and not clear_default and default_id is None:
+            raise ValidationError("Nothing to change")
+
+        saved = await _settings(db, product_ids)
+        active_ids = [base.id for base in await _active_bases(db)]
+        plans = []
+        for pid in product_ids:
+            top = saved.get(pid)
+            current = [link.base_id for link in top.base_links] if top else []
+            payload: dict[str, Any] = {}
+            if button is not None:
+                payload["enabled"] = {"follow": None, "on": True, "off": False}[button]
+
+            next_ids = [] if offer_all else list(current)
+            touched = offer_all
+            if remove_ids:
+                if not next_ids and not touched:
+                    next_ids = [bid for bid in active_ids if bid not in remove_ids]
+                else:
+                    next_ids = [bid for bid in next_ids if bid not in remove_ids]
+                if not next_ids:
+                    raise ValidationError(
+                        f"Removing those bases would leave {names.get(pid, 'a barstool')} with none. "
+                        "Leave at least one, or turn its button off."
+                    )
+                touched = True
+            if add_ids and (next_ids or touched):
+                for bid in add_ids:
+                    if bid not in next_ids:
+                        next_ids.append(bid)
+                touched = True
+            if touched:
+                payload["base_ids"] = next_ids
+
+            offered = next_ids if touched and next_ids else (current or active_ids)
+            if clear_default:
+                payload["default_base_id"] = None
+            elif default_id is not None:
+                if default_id not in offered:
+                    raise ValidationError("The default base must be one each selected barstool offers")
+                payload["default_base_id"] = default_id
+            plans.append((pid, payload))
+
+        for pid, payload in plans:
+            await BarstoolService.save_product(db, pid, payload)
+        return {"updated": len(plans)}
+
+    @staticmethod
+    async def batch_update_bases(db: AsyncSession, data: dict[str, Any]) -> dict[str, Any]:
+        """Show, hide, or delete several bases at once"""
+        base_ids = list(dict.fromkeys(int(bid) for bid in data.get("base_ids") or []))
+        if not base_ids:
+            raise ValidationError("Choose at least one base")
+        delete_them = bool(data.get("delete"))
+        if delete_them and "is_active" in data:
+            raise ValidationError("Delete bases on their own, without other changes")
+        if not delete_them and "is_active" not in data:
+            raise ValidationError("Nothing to change")
+        found = set((await db.execute(
+            select(BarstoolBase.id).where(BarstoolBase.id.in_(base_ids))
+        )).scalars().all())
+        missing = [bid for bid in base_ids if bid not in found]
+        if missing:
+            raise ValidationError(f"Unknown base id(s): {', '.join(map(str, missing))}")
+        for bid in base_ids:
+            if delete_them:
+                await BarstoolService.delete_base(db, bid)
+            else:
+                await BarstoolService.update_base(db, bid, {"is_active": data["is_active"]})
+        return {"updated": len(base_ids)}

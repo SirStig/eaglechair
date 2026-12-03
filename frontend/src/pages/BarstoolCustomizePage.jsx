@@ -262,14 +262,18 @@ const BarstoolCustomizePage = () => {
   const stageTop = {
     name: product.name,
     cutoutUrl: top.cutout_url,
-    photoUrl: variationPhoto(variation) || product.primary_image_url || product.thumbnail,
+    photoUrl: top.photo_url || variationPhoto(variation) || product.primary_image_url || product.thumbnail,
     nudge: top.nudge_y,
+    nudgeX: top.nudge_x,
+    scale: top.scale,
   };
   const stageBase = selectedBase && {
     name: selectedBase.name,
     cutoutUrl: selectedBase.cutout_url,
     photoUrl: selectedBase.photo_url,
     nudge: selectedBase.nudge_y,
+    nudgeX: selectedBase.nudge_x,
+    scale: selectedBase.scale,
   };
 
   const listPrice = product.base_price || 0;

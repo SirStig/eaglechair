@@ -33,6 +33,7 @@ from backend.api.v1.routes.admin import (
     quotes,
     register,
     subcategories,
+    support_chat,
     time_machine,
     upholsteries,
     upload,
@@ -42,7 +43,7 @@ from backend.services.audit_service import audit_admin_request
 from backend.services.catalog_cache import bump_catalog_version
 
 # Admin sections whose writes never change public catalog data
-_NON_CATALOG_SECTIONS = ("/admins", "/audit-log", "/companies", "/quotes", "/dashboard", "/emails", "/ai", "/catalog-builder", "/exports", "/models3d")
+_NON_CATALOG_SECTIONS = ("/admins", "/audit-log", "/companies", "/quotes", "/dashboard", "/emails", "/ai", "/catalog-builder", "/exports", "/models3d", "/support-chat")
 
 
 async def _bump_catalog_version_after_write(conn: HTTPConnection):
@@ -98,3 +99,4 @@ router.include_router(material_sources.router, prefix="/material-sources", tags=
 router.include_router(emails.router, prefix="/emails", tags=["Admin - Email Templates"])
 router.include_router(inquiries.router, prefix="/inquiries", tags=["Admin - Inquiries"])
 router.include_router(ai_chat.router, prefix="/ai", tags=["Admin - AI Chat"])
+router.include_router(support_chat.router, prefix="/support-chat", tags=["Admin - Site Guide"])

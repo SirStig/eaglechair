@@ -318,6 +318,15 @@ PRODUCT_OPTION_COLUMNS = {
     "product_subcategories": {
         "base_customizer": "BOOLEAN",
     },
+    "barstool_bases": {
+        "nudge_x": "INTEGER NOT NULL DEFAULT 0",
+        "scale": "INTEGER NOT NULL DEFAULT 100",
+    },
+    "barstool_tops": {
+        "photo_url": "VARCHAR(500)",
+        "nudge_x": "INTEGER NOT NULL DEFAULT 0",
+        "scale": "INTEGER NOT NULL DEFAULT 100",
+    },
 }
 
 

@@ -18,6 +18,7 @@ from backend.api.v1.routes import (
     products,
     quotes,
     seo,
+    support_chat,
 )
 from backend.api.v1.routes.admin.router import router as admin_router
 
@@ -47,6 +48,9 @@ router.include_router(cms_admin.router)
 
 # Include anonymous site analytics ingest
 router.include_router(analytics.router)
+
+# Public site guide (template-only chat; separate from the admin assistant)
+router.include_router(support_chat.router)
 
 # Include SEO routes (sitemap, meta tags)
 router.include_router(seo.router)

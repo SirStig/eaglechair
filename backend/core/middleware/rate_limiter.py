@@ -88,6 +88,7 @@ class RateLimitConfig:
     GUEST_SUBMISSION_LIMITS = {
         "/api/v1/quotes/request-guest": (10, 600),  # 10 guest quotes per 10 minutes
         "/api/v1/analytics/events": (120, 60),  # batched beacons; generous but bounded
+        "/api/v1/support/chat": (30, 60),  # site guide turns (plus a shared per-IP budget in the route)
     }
 
 

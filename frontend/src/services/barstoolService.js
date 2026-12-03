@@ -21,6 +21,8 @@ export const barstoolAdminService = {
   listProducts: (search) => apiClient.get(`${ADMIN}/products`, { params: { search: search || undefined } }),
   getProduct: (productId) => apiClient.get(`${ADMIN}/products/${productId}`),
   saveProduct: (productId, data) => apiClient.put(`${ADMIN}/products/${productId}`, data),
+  batchProducts: (data) => apiClient.post(`${ADMIN}/products/batch`, data),
+  batchBases: (data) => apiClient.post(`${ADMIN}/bases/batch`, data),
 };
 
 /** Customize page URL for a product, carrying the current selections */
