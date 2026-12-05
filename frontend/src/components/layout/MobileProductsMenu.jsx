@@ -4,7 +4,7 @@ import { m as Motion, AnimatePresence } from 'framer-motion';
 import productService from '../../services/productService';
 import logger from '../../utils/logger';
 import ResponsiveImage from '../ui/ResponsiveImage';
-import { ensureResolvedImageUrl, getImageSrcSet } from '../../utils/apiHelpers';
+import { ensureResolvedImageUrl, firstSharpVariantUrl } from '../../utils/apiHelpers';
 
 const CONTEXT = 'MobileProductsMenu';
 
@@ -16,18 +16,15 @@ const DEFAULT_BANNER = '/assets/default-banner-categories-640.webp';
 // tablets) instead of 1600px+.
 const TILE_IMAGE_SIZES = '50vw';
 
-// Fetch the tile renditions ahead of time (same srcset/sizes as the tiles, so
-// the browser reuses them) once the mobile menu is open.
+// Warm the smallest sharp rung once the menu is open. The tile climbs the
+// rest; this only makes the first paint instant.
 const warmTileImages = (categories) => {
   categories.forEach((category) => {
     const resolved = ensureResolvedImageUrl(category.banner_image_url);
-    const srcSet = resolved && getImageSrcSet(resolved);
-    if (!srcSet) return;
+    if (!resolved) return;
     const img = new Image();
     img.fetchPriority = 'low';
-    img.sizes = TILE_IMAGE_SIZES;
-    img.srcset = srcSet;
-    img.src = resolved;
+    img.src = firstSharpVariantUrl(resolved) || resolved;
   });
 };
 

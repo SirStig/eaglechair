@@ -15,6 +15,7 @@ import { uploadDocument } from '../../../services/documentLibraryService';
 import { uploadImage } from '../../../utils/imageUpload';
 import { IMAGE_ACCEPT, likelyNeedsConversion, looksLikeImage } from '../../../utils/prepareImage';
 import { resolveImageUrl } from '../../../utils/apiHelpers';
+import ResponsiveImage from '../../ui/ResponsiveImage';
 import { useSetUrlParams, useUrlState } from '../../../hooks/useUrlState';
 import DocumentCover from '../media/DocumentCover';
 
@@ -58,7 +59,6 @@ const readView = () => {
 };
 
 function Thumb({ item, kind, className = '' }) {
-  const [failed, setFailed] = useState(false);
   if (kind === 'document') {
     return (
       <DocumentCover
@@ -74,13 +74,14 @@ function Thumb({ item, kind, className = '' }) {
     );
   }
   return (
-    <img
-      src={resolveImageUrl(failed ? item.url : item.thumbnail_url || item.url)}
+    <ResponsiveImage
+      src={resolveImageUrl(item.url)}
       alt=""
+      sizes="240px"
+      fullResolution={false}
       loading="lazy"
       decoding="async"
       className={`h-full w-full object-contain ${className}`}
-      onError={() => !failed && setFailed(true)}
     />
   );
 }

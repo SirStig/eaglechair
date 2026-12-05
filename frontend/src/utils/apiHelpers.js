@@ -164,8 +164,8 @@ export const resolveImageUrl = (imageData) => {
 /**
  * Renditions the backend writes next to every raster upload under
  * /uploads/images/ (backend/services/media_service.py — keep in sync):
- *   `{stem}.w32.webp`      tiny placeholder, shown blurred while loading
- *   `{stem}.w{N}.webp`     responsive widths (srcset)
+ *   `{stem}.w32.webp`      tiny file kept for other clients; the site does not show it
+ *   `{stem}.w{N}.webp`     sharp ladder, low width to high (320 … 2400)
  *   `{stem}.full.webp`     full resolution (a .webp original is its own)
  * The original upload is kept untouched at full resolution.
  */
@@ -260,6 +260,102 @@ export const getImageRenditions = (url) => {
  * @returns {string|null} srcset value, e.g. ".../foo.w320.webp 320w, ..."
  */
 export const getImageSrcSet = (url) => getImageRenditions(url)?.srcSet ?? null;
+
+/**
+ * URL of one width rung inside a getImageRenditions() result.
+ * @param {{srcSet?: string}|null} renditions
+ * @param {number} width
+ * @returns {string|null}
+ */
+export const variantUrl = (renditions, width) => {
+  if (!renditions?.srcSet) return null;
+  const suffix = ` ${width}w`;
+  const entry = renditions.srcSet.split(', ').find((part) => part.endsWith(suffix));
+  return entry ? entry.slice(0, -suffix.length) : null;
+};
+
+/**
+ * CSS pixel width implied by an `<img sizes>` list, for the current viewport.
+ * Returns 0 during SSR so the first HTML src is the smallest sharp rung.
+ * @param {string} [sizes]
+ * @returns {number}
+ */
+export const slotCssPx = (sizes) => {
+  if (typeof window === 'undefined') return 0;
+  const viewport = window.innerWidth || 0;
+  if (!sizes) return viewport;
+  for (const part of sizes.split(',')) {
+    const match = part.trim().match(/^(?:\(([^)]*)\))?\s*([\d.]+)(px|vw)$/i);
+    if (!match) continue;
+    const [, query, raw, unit] = match;
+    if (query && (typeof window.matchMedia !== 'function' || !window.matchMedia(`(${query})`).matches)) {
+      continue;
+    }
+    const n = parseFloat(raw);
+    if (!Number.isFinite(n)) continue;
+    return unit.toLowerCase() === 'vw' ? (viewport * n) / 100 : n;
+  }
+  return viewport;
+};
+
+/**
+ * Device pixels the slot needs: the larger of the sizes hint and the laid-out
+ * box, times the screen density.
+ * @param {string} [sizes]
+ * @param {Element|null} [element]
+ * @returns {number}
+ */
+export const targetDevicePx = (sizes, element) => {
+  const dpr = typeof window === 'undefined' ? 1 : (window.devicePixelRatio || 1);
+  const measured = element?.clientWidth > 0 ? element.clientWidth : 0;
+  return Math.max(measured, slotCssPx(sizes)) * dpr;
+};
+
+/**
+ * Sharp rungs to request for a slot, lowest width first, stopping at the
+ * smallest variant that covers `targetPx`. The 32px file is never included.
+ * `full` is only the last step when the slot is larger than the 2400px rung
+ * (or when fullResolution is forced on).
+ *
+ * @param {{srcSet: string, full: string, widths: number[]}} renditions
+ * @param {number} targetPx
+ * @param {'auto'|boolean} [fullResolution]
+ * @returns {{width: number, url: string}[]}
+ */
+export const selectImageLadder = (renditions, targetPx, fullResolution = 'auto') => {
+  if (!renditions?.widths?.length) return [];
+  const widths = renditions.widths;
+  const target = Number.isFinite(targetPx) ? Math.max(0, targetPx) : 0;
+  const largest = widths[widths.length - 1];
+  const wantFull = fullResolution === true || (fullResolution !== false && target > largest * 1.1);
+  const top = wantFull ? largest : (widths.find((w) => w >= target) ?? largest);
+  const steps = [];
+  for (const w of widths) {
+    if (w > top) break;
+    const url = variantUrl(renditions, w);
+    if (url) steps.push({ width: w, url });
+  }
+  if (wantFull && renditions.full) {
+    steps.push({ width: Number.POSITIVE_INFINITY, url: renditions.full });
+  }
+  return steps;
+};
+
+/** Smallest sharp rung (320px), or null when the URL has no ladder. */
+export const firstSharpVariantUrl = (url) => {
+  const renditions = getImageRenditions(url);
+  return renditions ? variantUrl(renditions, renditions.widths[0]) : null;
+};
+
+/**
+ * Ladder for a URL and a sizes hint. Null when renditions don't apply.
+ * @returns {{width: number, url: string}[]|null}
+ */
+export const imageLadderFor = (url, sizes, fullResolution = 'auto', element = null) => {
+  const renditions = getImageRenditions(url);
+  if (!renditions) return null;
+  return selectImageLadder(renditions, targetDevicePx(sizes, element), fullResolution);
+};
 
 /**
  * Get product image with fallback
@@ -677,6 +773,12 @@ export default {
   ensureResolvedImageUrl,
   getImageRenditions,
   getImageSrcSet,
+  variantUrl,
+  slotCssPx,
+  targetDevicePx,
+  selectImageLadder,
+  firstSharpVariantUrl,
+  imageLadderFor,
   getProductImage,
   getProductImages,
   getProductHoverImages,

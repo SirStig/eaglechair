@@ -4,6 +4,7 @@ import { clsx } from 'clsx';
 import { ADMIN_NAV, canSeeNavItem } from '../adminNav';
 import { useAdminPermissions } from '../../../hooks/useAdminPermissions';
 import { useSiteSettings } from '../../../hooks/useContent';
+import ResponsiveImage from '../../ui/ResponsiveImage';
 
 function SidebarBrand({ collapsed }) {
   const { data: siteSettings } = useSiteSettings();
@@ -14,9 +15,12 @@ function SidebarBrand({ collapsed }) {
   return (
     <div className={clsx('flex h-16 flex-shrink-0 items-center border-b border-white/[0.06]', collapsed ? 'px-5 md:justify-center md:px-2' : 'px-5')}>
       {showWordmark ? (
-        <img
+        <ResponsiveImage
           src={logoUrl}
           alt={siteSettings?.companyName || 'Eagle Chair'}
+          sizes="180px"
+          fullResolution={false}
+          placeholder={false}
           className="h-8 w-auto max-w-[180px] object-contain"
           onError={() => setLogoFailed(true)}
         />

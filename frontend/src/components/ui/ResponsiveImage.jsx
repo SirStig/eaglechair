@@ -1,52 +1,55 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ensureResolvedImageUrl, getImageRenditions } from '../../utils/apiHelpers';
+import {
+  ensureResolvedImageUrl,
+  getImageRenditions,
+  selectImageLadder,
+  targetDevicePx,
+  variantUrl,
+} from '../../utils/apiHelpers';
 
 /**
- * Progressive <img> for uploads under /uploads/images/ (see getImageRenditions):
+ * Progressive <img> for uploads under /uploads/images/ (see getImageRenditions).
  *
- *   1. placeholder: a ~32px WebP, shown blurred right away (< 1 KB)
- *   2. sized:       the srcset width that fits the layout, fetched when the
- *                   image nears the viewport, then swapped in (blur clears)
- *   3. full:        the full-resolution rendition, swapped in afterwards when
- *                   the image is displayed larger than the largest width we
- *                   loaded (big/retina screens) or when `fullResolution` is set
+ * Shows the smallest sharp rung (320px) as soon as it is ready, then swaps up
+ * through 640 → 1024 → 1600 → 2400 as each better file decodes, and stops at
+ * the rung that covers the slot. The 32px file is never painted and nothing
+ * is blurred. `full` is only requested when the slot is larger than 2400px
+ * (or `fullResolution` is forced), and only after the width ladder.
  *
  * Non-upload URLs (wp-content, /assets, svg, data:, ...) render as a plain img.
- * Any missing rendition (e.g. not backfilled yet) falls back to the original,
- * and the caller's onError only runs if the original fails too.
+ * A missing rung falls through to the next one, then the original. The caller's
+ * onError runs only if the original fails too.
  *
- * Props: `sizes` as for <img>; `priority` loads immediately with high fetch
- * priority (use for the LCP image); `fullResolution` = 'auto' | true | false;
- * `placeholder={false}` skips the blurred stage (use where the image sizes
- * itself from its intrinsic width, since the placeholder is only 32px wide).
+ * `sizes` picks the top of the ladder (same syntax as <img sizes>). `priority`
+ * starts immediately at high fetch priority (LCP). `placeholder={false}` also
+ * starts immediately (logos, cutouts, anything that must not wait for scroll).
+ * `fullResolution` = 'auto' | true | false.
  *
- * Images already loaded this session (gallery thumbnails, back navigation,
- * a card remounting) skip the blurred stage and start sharp.
+ * A rung already decoded this session is shown sharp on the next mount.
  */
 
 const LAZY_ROOT_MARGIN = '300px';
-const BLUR_STYLE = { filter: 'blur(12px)' };
-const SHARP_STYLE = { filter: 'none', transition: 'filter 300ms ease-out' };
 
-// Stages reached this session. 'full' is the same file at any size, so it is
-// keyed by src alone; the sized pick depends on `sizes`, so it is keyed by both.
-const loadedFull = new Set();
-const loadedSized = new Set();
-const sizedKey = (src, sizes) => `${src}|${sizes || ''}`;
+// Best rung decoded this session, keyed by the original URL.
+const decodedRungs = new Map();
 
-const widthFromUrl = (url) => {
-  const match = /\.w(\d+)\.webp(?:$|\?)/i.exec(url || '');
-  return match ? Number(match[1]) : 0;
+const pathOf = (url) => {
+  if (!url) return '';
+  try {
+    return new URL(url, 'http://local').pathname;
+  } catch {
+    return String(url);
+  }
 };
 
+const samePath = (a, b) => pathOf(a) === pathOf(b);
+
 // Load an image off-DOM and resolve once decoded (or reject on error).
-const preload = ({ src, srcSet, sizes, fetchPriority }) => {
+const preload = ({ src, fetchPriority }) => {
   const img = new Image();
   img.decoding = 'async';
-  // Off-DOM images always fetch at low priority unless told otherwise
+  // Off-DOM images always fetch at low priority unless told otherwise.
   if (fetchPriority) img.fetchPriority = fetchPriority;
-  if (sizes) img.sizes = sizes;
-  if (srcSet) img.srcset = srcSet;
   img.src = src;
   const done = img.decode ? img.decode() : new Promise((resolve, reject) => {
     img.onload = resolve;
@@ -73,150 +76,151 @@ const ResponsiveImage = ({
 }) => {
   const resolvedSrc = useMemo(() => ensureResolvedImageUrl(src) || undefined, [src]);
   const renditions = useMemo(() => getImageRenditions(resolvedSrc), [resolvedSrc]);
+  const firstUrl = renditions ? variantUrl(renditions, renditions.widths[0]) : null;
+  const immediate = priority || placeholder === false || loading === 'eager';
 
-  // placeholder -> sized -> full, or 'original' when renditions are missing.
-  // Tied to the src it belongs to so a new src starts over in the same render.
-  let initialStage = !renditions ? 'original' : placeholder ? 'placeholder' : 'sized';
-  let initialSrc = resolvedSrc;
-  if (renditions && loadedFull.has(resolvedSrc)) {
-    initialStage = 'full';
-    initialSrc = renditions.full;
-  } else if (renditions && loadedSized.has(sizedKey(resolvedSrc, sizes))) {
-    initialStage = 'sized';
-  }
-  const [state, setState] = useState({ forSrc: resolvedSrc, stage: initialStage, stageSrc: initialSrc });
-  if (state.forSrc !== resolvedSrc) {
-    setState({ forSrc: resolvedSrc, stage: initialStage, stageSrc: initialSrc });
-  }
-  const current = state.forSrc === resolvedSrc ? state : { stage: initialStage, stageSrc: initialSrc };
-  const { stage, stageSrc } = current;
-  const setStage = useCallback(
-    (next, nextSrc) => setState((prev) => (
-      prev.forSrc === resolvedSrc
-        ? { ...prev, stage: next, stageSrc: nextSrc ?? prev.stageSrc }
-        : prev
-    )),
-    [resolvedSrc]
-  );
-  const imgRef = useRef(null);
-
-  // Stage 1 -> 2: fetch the sized rendition once the image is (nearly) visible
-  useEffect(() => {
-    if (!renditions || stage !== 'placeholder') return undefined;
-    let cancelled = false;
-
-    const start = () => {
-      preload({
-        src: resolvedSrc,
-        srcSet: renditions.srcSet,
-        sizes,
-        fetchPriority: priority ? 'high' : undefined,
-      })
-        .then(() => {
-          loadedSized.add(sizedKey(resolvedSrc, sizes));
-          if (!cancelled) setStage('sized');
-        })
-        .catch(() => { if (!cancelled) setStage('original'); });
+  const fresh = (forSrc) => {
+    const hit = decodedRungs.get(forSrc);
+    return {
+      forSrc,
+      shown: hit?.url || null,
+      started: immediate || Boolean(hit),
+      actual: hit?.actual || 0,
     };
+  };
 
+  const [view, setView] = useState(() => fresh(resolvedSrc));
+  if (view.forSrc !== resolvedSrc) {
+    setView(fresh(resolvedSrc));
+  }
+  const current = view.forSrc === resolvedSrc ? view : fresh(resolvedSrc);
+  const { shown, started } = current;
+
+  const bestActualRef = useRef(current.actual);
+  const seenSrcRef = useRef(resolvedSrc);
+  if (seenSrcRef.current !== resolvedSrc) {
+    seenSrcRef.current = resolvedSrc;
+    bestActualRef.current = current.actual;
+  }
+
+  const imgRef = useRef(null);
+  const ladderRef = useRef([]);
+
+  const setStarted = useCallback(() => setView((prev) => (
+    prev.forSrc === resolvedSrc ? { ...prev, started: true } : prev
+  )), [resolvedSrc]);
+  const setShown = useCallback((url, actual) => setView((prev) => (
+    prev.forSrc === resolvedSrc ? { ...prev, shown: url, actual, started: true } : prev
+  )), [resolvedSrc]);
+
+  // Below-the-fold images wait until they are near the viewport.
+  useEffect(() => {
+    if (!renditions || started) return undefined;
     const el = imgRef.current;
-    if (priority || !el || typeof IntersectionObserver === 'undefined') {
-      start();
-      return () => { cancelled = true; };
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setStarted();
+      return undefined;
     }
     const observer = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) {
+      if (entries.some((entry) => entry.isIntersecting)) {
         observer.disconnect();
-        start();
+        setStarted();
       }
     }, { rootMargin: LAZY_ROOT_MARGIN });
     observer.observe(el);
+    return () => observer.disconnect();
+  }, [renditions, started, resolvedSrc, setStarted]);
+
+  // Fetch every rung up to the slot, in parallel. The smallest file finishes
+  // first and is what the <img> is already showing; each larger decode swaps in.
+  useEffect(() => {
+    if (!renditions || !started) return undefined;
+    let cancelled = false;
+    let planned = 0;
+
+    const consider = (step, actual) => {
+      if (cancelled || !(actual > bestActualRef.current)) return;
+      bestActualRef.current = actual;
+      decodedRungs.set(resolvedSrc, { width: step.width, url: step.url, actual });
+      setShown(step.url, actual);
+    };
+
+    const fetchLadder = () => {
+      const target = targetDevicePx(sizes, imgRef.current);
+      if (planned > 0 && target <= planned) return;
+      planned = Math.max(planned, target);
+      const ladder = selectImageLadder(renditions, target, fullResolution);
+      ladderRef.current = ladder;
+      const have = decodedRungs.get(resolvedSrc);
+      ladder.forEach((step, index) => {
+        if (have?.url === step.url) return;
+        if (Number.isFinite(step.width) && have && step.width <= have.actual) return;
+        preload({
+          src: step.url,
+          // The LCP image's first rung outranks everything else. Hidden
+          // slides (caller fetchpriority="low") stay out of its way.
+          fetchPriority: index === 0 && priority ? 'high' : (fetchpriority === 'low' ? 'low' : undefined),
+        })
+          .then((img) => {
+            const actual = img.naturalWidth || (Number.isFinite(step.width) ? step.width : 0);
+            consider(step, actual || 1);
+          })
+          .catch(() => { /* this rung 404s; the <img> onError walks to the next */ });
+      });
+    };
+
+    fetchLadder();
+    const el = imgRef.current;
+    let observer;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => { if (!cancelled) fetchLadder(); });
+      observer.observe(el);
+    }
     return () => {
       cancelled = true;
-      observer.disconnect();
+      if (observer) observer.disconnect();
     };
-  }, [renditions, stage, resolvedSrc, sizes, priority, setStage]);
-
-  // Stage 2 -> 3: upgrade to full resolution when the loaded width falls short.
-  // The browser picks the smallest srcset width that covers the display, so a
-  // shortfall is only possible once it has picked the largest one.
-  const maybeUpgrade = useCallback(() => {
-    const el = imgRef.current;
-    if (!renditions || !el || fullResolution === false) return;
-    const loadedUrl = el.currentSrc;
-    const loadedWidth = widthFromUrl(loadedUrl);
-    if (fullResolution !== true) {
-      const neededWidth = el.clientWidth * (window.devicePixelRatio || 1);
-      const largest = renditions.widths[renditions.widths.length - 1];
-      if (loadedWidth < largest || neededWidth <= loadedWidth * 1.1) return;
-    }
-
-    // el.naturalWidth is density-corrected when srcset is used, so check the
-    // file's real pixel width (already cached): renditions of a small original
-    // are saved at native size, in which case there is nothing more to fetch.
-    const realWidth = loadedWidth
-      ? preload({ src: loadedUrl }).then((img) => img.naturalWidth).catch(() => 0)
-      : Promise.resolve(0);
-    realWidth
-      .then((pixels) => {
-        if (fullResolution !== true && pixels && pixels < loadedWidth) return null;
-        return preload({ src: renditions.full }).then(() => {
-          loadedFull.add(resolvedSrc);
-          if (imgRef.current === el) setStage('full', renditions.full);
-        });
-      })
-      .catch(() => { /* keep the sized rendition */ });
-  }, [renditions, fullResolution, resolvedSrc, setStage]);
+  }, [renditions, started, resolvedSrc, sizes, fullResolution, priority, fetchpriority, setShown]);
 
   const handleLoad = (e) => {
-    if (stage === 'sized') maybeUpgrade();
+    const actual = e.currentTarget.naturalWidth || 0;
+    if (actual > bestActualRef.current) bestActualRef.current = actual;
     if (rest.onLoad) rest.onLoad(e);
   };
 
   const handleError = (e) => {
-    if (stage === 'placeholder') {
-      // No placeholder on disk: go straight for the real image
-      setStage('original');
+    const currentSrc = e.currentTarget.currentSrc || e.currentTarget.src;
+    const ladder = ladderRef.current;
+    const idx = ladder.findIndex((step) => samePath(step.url, currentSrc));
+    const next = idx >= 0 ? ladder[idx + 1] : null;
+    if (next) {
+      setShown(next.url, bestActualRef.current);
       return;
     }
-    if (stage === 'sized' || stage === 'full') {
-      setStage('original', resolvedSrc);
+    if (resolvedSrc && !samePath(currentSrc, resolvedSrc)) {
+      setShown(resolvedSrc, bestActualRef.current);
       return;
     }
     if (onError) onError(e);
   };
 
-  let imgSrc = stageSrc;
-  let imgSrcSet;
-  let stageStyle;
-  if (stage === 'placeholder') {
-    imgSrc = renditions.placeholder;
-    stageStyle = BLUR_STYLE;
-  } else if (stage === 'sized') {
-    imgSrcSet = renditions.srcSet;
-    stageStyle = SHARP_STYLE;
-  } else if (stage === 'full') {
-    stageStyle = SHARP_STYLE;
-  }
-
-  // Renditions are only rendered after they've been fetched (so eager is free);
-  // the original fallback may still be offscreen, so leave it to native lazy loading.
-  const eager = priority || stage === 'sized' || stage === 'full';
+  const imgSrc = !renditions ? resolvedSrc : (started ? (shown || firstUrl) : undefined);
+  // The file is chosen by us, so eager once we have decided to load it.
+  // Non-upload images keep native lazy loading unless they are the LCP image.
+  const eager = Boolean(priority || (renditions && started));
 
   return (
     <img
       {...rest}
       ref={imgRef}
       src={imgSrc}
-      srcSet={imgSrcSet}
-      sizes={imgSrcSet && sizes ? sizes : undefined}
       alt={alt}
       width={width}
       height={height}
       loading={loading ?? (eager ? 'eager' : 'lazy')}
       decoding={decoding}
       fetchpriority={fetchpriority ?? (priority ? 'high' : undefined)}
-      style={stageStyle ? { ...style, ...stageStyle } : style}
+      style={style}
       onLoad={handleLoad}
       onError={handleError}
     />

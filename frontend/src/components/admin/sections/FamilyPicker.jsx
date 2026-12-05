@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Check, Search, Star, X } from 'lucide-react';
 import { resolveImageUrl } from '../../../utils/apiHelpers';
+import ResponsiveImage from '../../ui/ResponsiveImage';
 import SelectAllToggle from './SelectAllToggle';
 
 const Thumb = ({ url }) =>
   url ? (
-    <img src={resolveImageUrl(url)} alt="" loading="lazy" decoding="async" className="h-9 w-9 shrink-0 rounded bg-dark-900 object-contain" />
+    <ResponsiveImage src={resolveImageUrl(url)} alt="" sizes="36px" fullResolution={false} loading="lazy" decoding="async" className="h-9 w-9 shrink-0 rounded bg-dark-900 object-contain" />
   ) : (
     <span className="h-9 w-9 shrink-0 rounded bg-dark-800" aria-hidden="true" />
   );
@@ -110,7 +111,7 @@ const FamilyPicker = ({
               }`}
             >
               <span className="h-6 w-6 overflow-hidden rounded-full bg-dark-900">
-                {fam?.family_image && <img src={resolveImageUrl(fam.family_image)} alt="" className="h-full w-full object-cover" />}
+                {fam?.family_image && <ResponsiveImage src={resolveImageUrl(fam.family_image)} alt="" sizes="24px" fullResolution={false} className="h-full w-full object-cover" />}
               </span>
               {fam?.name || `Family #${id}`}
               {isPrimary && <span className="rounded bg-primary-600 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-white">Primary</span>}

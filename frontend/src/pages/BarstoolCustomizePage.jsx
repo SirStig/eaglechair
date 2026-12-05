@@ -414,9 +414,11 @@ const BarstoolCustomizePage = () => {
                     >
                       <span className="block aspect-square w-full shrink-0 overflow-hidden rounded-lg bg-white lg:h-16 lg:w-16">
                         {thumb && (
-                          <img
+                          <ResponsiveImage
                             src={resolveImageUrl(thumb)}
                             alt=""
+                            sizes="160px"
+                            fullResolution={false}
                             loading="lazy"
                             className="h-full w-full object-contain mix-blend-multiply"
                           />

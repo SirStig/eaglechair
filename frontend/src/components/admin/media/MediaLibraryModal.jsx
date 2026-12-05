@@ -4,6 +4,7 @@ import { Check, Image as ImageIcon, Loader2, Search, Trash2, Upload, X } from 'l
 import { uploadImage } from '../../../utils/imageUpload';
 import { IMAGE_ACCEPT, likelyNeedsConversion, looksLikeImage } from '../../../utils/prepareImage';
 import { resolveImageUrl } from '../../../utils/apiHelpers';
+import ResponsiveImage from '../../ui/ResponsiveImage';
 import { deleteMediaImage, listMediaImages } from '../../../services/mediaLibraryService';
 
 const PAGE_SIZE = 60;
@@ -431,20 +432,14 @@ const MediaLibraryModal = ({
                       }`}
                     >
                       <div className="relative aspect-square bg-dark-900 bg-[length:16px_16px] bg-[linear-gradient(45deg,#1f1f1f_25%,transparent_25%),linear-gradient(-45deg,#1f1f1f_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#1f1f1f_75%),linear-gradient(-45deg,transparent_75%,#1f1f1f_75%)]">
-                        <img
-                          src={resolveImageUrl(item.thumbnail_url)}
+                        <ResponsiveImage
+                          src={resolveImageUrl(item.url)}
                           alt=""
+                          sizes="240px"
+                          fullResolution={false}
                           loading="lazy"
                           decoding="async"
                           className="h-full w-full object-contain"
-                          onError={(e) => {
-                            // Older uploads may have no renditions: fall back to the original
-                            const fallback = resolveImageUrl(item.url);
-                            if (!e.currentTarget.dataset.fellBack) {
-                              e.currentTarget.dataset.fellBack = '1';
-                              e.currentTarget.src = fallback;
-                            }
-                          }}
                         />
                         {isSelected && (
                           <span className="absolute right-1.5 top-1.5 flex h-6 min-w-[24px] items-center justify-center rounded-full bg-primary-500 px-1 text-xs font-semibold text-white">

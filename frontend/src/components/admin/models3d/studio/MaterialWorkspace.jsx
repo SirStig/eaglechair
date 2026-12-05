@@ -13,6 +13,7 @@ import { useUrlState } from '../../../../hooks/useUrlState';
 import ConfirmModal from '../../../ui/ConfirmModal';
 import { deleteMaterial, updateMaterial, uploadMaterial } from '../../../../services/models3dService';
 import { resolveImageUrl } from '../../../../utils/apiHelpers';
+import ResponsiveImage from '../../../ui/ResponsiveImage';
 import {
   KINDS, KIND_KEYS, SOURCES, builtinDefaults, optionImage, optionKey, optionKind, optionLabel, optionText,
 } from '../materialKinds';
@@ -401,7 +402,7 @@ export default function MaterialWorkspace({ library, setLibrary, refreshLibrary,
                   <div className="grid grid-cols-3 gap-1.5">
                     {Object.entries(selected.maps).map(([key, url]) => (
                       <figure key={key}>
-                        <img src={url} alt="" loading="lazy" className="aspect-square w-full rounded border border-white/[0.08] object-cover" />
+                        <ResponsiveImage src={url} alt="" sizes="120px" fullResolution={false} loading="lazy" className="aspect-square w-full rounded border border-white/[0.08] object-cover" />
                         <figcaption className="mt-0.5 text-center text-[10px] text-dark-200">{MAP_LABELS[key]}</figcaption>
                       </figure>
                     ))}
@@ -448,7 +449,7 @@ export default function MaterialWorkspace({ library, setLibrary, refreshLibrary,
                       return (
                         <li key={key} className="flex items-center gap-2 rounded-md bg-dark-800 px-2 py-1.5 text-xs">
                           {ref && optionImage(ref.item)
-                            ? <img src={resolveImageUrl(optionImage(ref.item))} alt="" className="h-5 w-5 rounded object-cover" />
+                            ? <ResponsiveImage src={resolveImageUrl(optionImage(ref.item))} alt="" sizes="20px" fullResolution={false} className="h-5 w-5 rounded object-cover" />
                             : <span className="h-5 w-5 rounded" style={{ background: ref?.item.color_hex || '#666' }} />}
                           <button type="button" onClick={() => ref && setPreviewOption(ref)} className="min-w-0 flex-1 truncate text-left text-dark-50 hover:underline">
                             {ref ? `${SOURCES[ref.source].label}: ${optionLabel(ref.source, ref.item)}` : key}
@@ -532,7 +533,7 @@ function MaterialChip({ material }) {
           : `radial-gradient(circle at 35% 30%, #fff8 0%, ${PREVIEW_COLORS[material.kind] || '#888'} 45%, #0006 100%)`,
       }}
     >
-      {image && <img src={image} alt="" loading="lazy" className="h-full w-full object-cover" />}
+      {image && <ResponsiveImage src={image} alt="" sizes="36px" fullResolution={false} loading="lazy" className="h-full w-full object-cover" />}
     </span>
   );
 }
@@ -564,7 +565,7 @@ function OptionPicker({ catalog, kind, onPreview, onAssign, assignedKeys }) {
           return (
             <li key={key} className="group flex items-center gap-2 rounded-md px-1.5 py-1 text-xs hover:bg-white/[0.04]">
               {image
-                ? <img src={resolveImageUrl(image)} alt="" loading="lazy" className="h-6 w-6 rounded object-cover" />
+                ? <ResponsiveImage src={resolveImageUrl(image)} alt="" sizes="24px" fullResolution={false} loading="lazy" className="h-6 w-6 rounded object-cover" />
                 : <span className="h-6 w-6 rounded" style={{ background: item.color_hex || '#666' }} />}
               <button type="button" onClick={() => onPreview({ source, item })} className="min-w-0 flex-1 text-left" title="Preview on this material">
                 <span className="block truncate text-dark-50">{optionLabel(source, item)}</span>

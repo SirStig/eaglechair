@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { resolveApiUrl, resolveImageUrl } from '../../../utils/apiHelpers';
+import ResponsiveImage from '../../ui/ResponsiveImage';
 
 /**
  * Cover image for a document library item. Tries the uploaded cover
@@ -19,10 +20,12 @@ export default function DocumentCover({ item, fallback = null, className = '', .
 
   if (index >= sources.length) return fallback;
   return (
-    <img
+    <ResponsiveImage
       key={sources[index]}
       src={sources[index]}
       alt=""
+      sizes="240px"
+      fullResolution={false}
       loading="lazy"
       decoding="async"
       className={className}

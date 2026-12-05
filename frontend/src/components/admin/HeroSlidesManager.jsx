@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import Modal from '../ui/Modal';
 import EditableList from './EditableList';
 import { ensureResolvedImageUrl } from '../../utils/apiHelpers';
+import ResponsiveImage from '../ui/ResponsiveImage';
 import {
   createHeroSlide,
   updateHeroSlide,
@@ -45,9 +46,11 @@ const HeroSlidesManager = ({ isOpen, onClose, slides = [] }) => {
           <div className="flex items-center gap-3 rounded-lg bg-dark-700 p-2 pr-36">
             <span className="w-6 shrink-0 text-center text-sm font-semibold text-dark-200">{index + 1}</span>
             {slide.image ? (
-              <img
+              <ResponsiveImage
                 src={ensureResolvedImageUrl(slide.image)}
                 alt=""
+                sizes="96px"
+                fullResolution={false}
                 loading="lazy"
                 decoding="async"
                 draggable={false}

@@ -17,6 +17,7 @@ import {
   deleteModel, getProduct, searchProducts, setModelThumbnail, updateModel, uploadModel,
 } from '../../../../services/models3dService';
 import { resolveImageUrl } from '../../../../utils/apiHelpers';
+import ResponsiveImage from '../../../ui/ResponsiveImage';
 import {
   KINDS, SLOTS, SLOT_KEYS, materialSlot, optionImage, optionKey, optionKind, optionLabel, optionText, resolveMaterial,
 } from '../materialKinds';
@@ -495,7 +496,7 @@ function SlotOptions({ slot, items, picked, onPick, grain, onGrain, library, ind
               )}
               style={{ background: item.color_hex || '#777' }}
             >
-              {image && <img src={resolveImageUrl(image)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+              {image && <ResponsiveImage src={resolveImageUrl(image)} alt="" sizes="96px" fullResolution={false} loading="lazy" decoding="async" className="h-full w-full object-cover" />}
             </button>
           );
         })}

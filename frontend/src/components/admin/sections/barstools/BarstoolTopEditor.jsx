@@ -9,6 +9,7 @@ import { AdminPage, AdminPageHeader } from '../../ui/AdminPage';
 import { useToast } from '../../../../contexts/ToastContext';
 import { apiErrorText } from '../../formFeedback';
 import { resolveImageUrl } from '../../../../utils/apiHelpers';
+import ResponsiveImage from '../../../ui/ResponsiveImage';
 import { barstoolAdminService } from '../../../../services/barstoolService';
 import { PlacementFields, StatusPill } from './barstoolAdminUi';
 import { CUTOUT_HELP, INPUT, LABEL, formatAddOn, movedPlacement, stageBase, stageTop } from './barstoolAdmin';
@@ -16,7 +17,7 @@ import { CUTOUT_HELP, INPUT, LABEL, formatAddOn, movedPlacement, stageBase, stag
 const Thumb = ({ base }) => {
   const url = base.cutout_url || base.photo_url;
   return url ? (
-    <img src={resolveImageUrl(url)} alt="" className="h-12 w-12 shrink-0 rounded border border-dark-600 bg-white object-contain p-0.5" loading="lazy" />
+    <ResponsiveImage src={resolveImageUrl(url)} alt="" sizes="48px" fullResolution={false} className="h-12 w-12 shrink-0 rounded border border-dark-600 bg-white object-contain p-0.5" loading="lazy" />
   ) : (
     <div className="h-12 w-12 shrink-0 rounded border border-dashed border-dark-600 bg-dark-700" />
   );

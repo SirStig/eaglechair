@@ -166,7 +166,7 @@ const ProductCard = ({ product, onQuickView, darkMode = false, compact = false, 
                 } ${showingAngle ? 'invisible' : ''} ${isHovered && !hasCarousel ? 'group-hover:scale-[1.03]' : ''}`}
               style={{ mixBlendMode: 'multiply' }}
               priority={priority}
-              fetchpriority={priority ? 'high' : 'low'}
+              fetchpriority={priority ? 'high' : undefined}
             />
 
             {mountAngles && carouselImages.slice(1).map((url) => (

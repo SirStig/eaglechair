@@ -171,8 +171,8 @@ const QuickViewModal = ({ product, isOpen, onClose }) => {
           </svg>
         </button>
 
-        {/* Image: a fixed box the picture fills, so it never sizes itself
-            from the tiny blurred placeholder while loading */}
+        {/* Image: a fixed box the picture fills, so the ladder can swap
+            resolutions without the frame resizing */}
         <div className="relative h-[34dvh] shrink-0 bg-cream-50 sm:h-[40dvh] md:h-auto md:w-[45%]">
           <div className="absolute inset-0 overflow-hidden">
             {isShowingBaseImageForVariation && <VariationImageDisclaimer compact />}

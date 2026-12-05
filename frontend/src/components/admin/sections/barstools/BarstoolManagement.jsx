@@ -13,6 +13,7 @@ import { useUrlState } from '../../../../hooks/useUrlState';
 import useBulkSelection, { useExclusiveSelections } from '../../../../hooks/useBulkSelection';
 import { apiErrorText } from '../../formFeedback';
 import { resolveImageUrl } from '../../../../utils/apiHelpers';
+import ResponsiveImage from '../../../ui/ResponsiveImage';
 import { barstoolAdminService } from '../../../../services/barstoolService';
 import BarstoolBaseEditor from './BarstoolBaseEditor';
 import BarstoolTopEditor from './BarstoolTopEditor';
@@ -32,7 +33,7 @@ const Spinner = () => (
 
 const ImageTile = ({ url, className = 'h-16 w-16' }) =>
   url ? (
-    <img src={resolveImageUrl(url)} alt="" loading="lazy" className={`${className} shrink-0 rounded-lg border border-dark-600 bg-white object-contain p-1`} />
+    <ResponsiveImage src={resolveImageUrl(url)} alt="" sizes="64px" fullResolution={false} loading="lazy" className={`${className} shrink-0 rounded-lg border border-dark-600 bg-white object-contain p-1`} />
   ) : (
     <div className={`${className} shrink-0 rounded-lg border border-dashed border-dark-600 bg-dark-700`} />
   );

@@ -15,7 +15,7 @@ import { productSeo } from '../utils/seoSchema';
 import { useCartStore } from '../store/cartStore';
 import productService from '../services/productService';
 import { barstoolCustomizeUrl } from '../services/barstoolService';
-import { getProductImages, getProductGalleryImages, resolveImageUrl, resolveFileUrl, variationHasOwnImage, getImageSrcSet, formatStockStatus, isInStock } from '../utils/apiHelpers';
+import { getProductImages, getProductGalleryImages, resolveImageUrl, resolveFileUrl, variationHasOwnImage, firstSharpVariantUrl, formatStockStatus, isInStock } from '../utils/apiHelpers';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
 import SpecSymbols, { SpecIcon } from '../components/ui/SpecSymbols';
 import CustomOptionsNote from '../components/ui/CustomOptionsNote';
@@ -196,19 +196,15 @@ const ProductDetailPage = () => {
     };
   }, [galleryOnlyImages.length]);
 
-  // Preload first product image when product or variation changes
+  // Preload first product image when product or variation changes.
+  // The smallest sharp rung only — ResponsiveImage climbs the rest. A srcset
+  // preload would make the browser fetch the largest candidate immediately.
   useEffect(() => {
     if (product && images && images.length > 0) {
       const link = document.createElement('link');
       link.rel = 'preload';
       link.as = 'image';
-      link.href = images[0];
-      // Preload the same srcset candidate the hero <img> will pick
-      const srcSet = getImageSrcSet(images[0]);
-      if (srcSet) {
-        link.setAttribute('imagesrcset', srcSet);
-        link.setAttribute('imagesizes', HERO_IMAGE_SIZES);
-      }
+      link.href = firstSharpVariantUrl(images[0]) || images[0];
       link.setAttribute('fetchpriority', 'high');
       document.head.appendChild(link);
 

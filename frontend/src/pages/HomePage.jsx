@@ -20,7 +20,7 @@ import { useHeroSlides, useClientLogos, useFeaturedProducts, usePageContent, use
 import CategoryTile from '../components/products/CategoryTile';
 import FeaturedProductsStrip from '../components/products/FeaturedProductsStrip';
 import productService from '../services/productService';
-import { resolveImageUrl, ensureResolvedImageUrl, getImageSrcSet } from '../utils/apiHelpers';
+import { resolveImageUrl, ensureResolvedImageUrl, firstSharpVariantUrl } from '../utils/apiHelpers';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
 import logger from '../utils/logger';
 import { safeHref } from '../utils/safeUrl';
@@ -199,15 +199,14 @@ const HomePage = () => {
   const seoDescription = siteSettings?.metaDescription || SEO.pages.home.description;
   const homeSchema = useMemo(() => organizationSchema(siteSettings || {}, seoDescription), [siteSettings, seoDescription]);
 
-  // Preload only the first hero image (the LCP candidate), using the same
-  // srcset/sizes HeroCarousel renders so the preload and the <img> share one
-  // download. Later slides are mounted lazily by HeroCarousel.
+  // Preload the hero's smallest sharp rung (not the full srcset, which would
+  // skip the ladder and pull the largest file). ResponsiveImage climbs from here.
   const preloadImages = useMemo(() => {
     if (!slides || slides.length === 0) return [];
     return slides.slice(0, 1)
       .map(slide => ensureResolvedImageUrl(slide.background_image_url || slide.image))
       .filter(Boolean)
-      .map(href => ({ href, srcSet: getImageSrcSet(href) }));
+      .map((href) => firstSharpVariantUrl(href) || href);
   }, [slides]);
 
   return (
@@ -221,13 +220,12 @@ const HomePage = () => {
       {/* Preload critical hero images */}
       {preloadImages.length > 0 && (
         <Helmet>
-          {preloadImages.map(({ href, srcSet }, idx) => (
+          {preloadImages.map((href, idx) => (
             <link
               key={`preload-hero-${idx}`}
               rel="preload"
               as="image"
               href={href}
-              {...(srcSet ? { imagesrcset: srcSet, imagesizes: '100vw' } : {})}
               fetchpriority="high"
             />
           ))}
@@ -328,9 +326,11 @@ const HomePage = () => {
                   >
                     <div className="flex items-center justify-center h-12 sm:h-16 md:h-20 w-24 sm:w-32 md:w-40 relative group">
                       {client.logoUrl || client.logo ? (
-                        <img
+                        <ResponsiveImage
                           src={client.logoUrl || client.logo}
                           alt={client.name}
+                          sizes="160px"
+                          fullResolution={false}
                           loading="lazy"
                           decoding="async"
                           className="max-h-full max-w-full object-contain transition-all duration-300"
@@ -382,9 +382,11 @@ const HomePage = () => {
                   <div key={`second-${client.id}-${index}`} className="flex-shrink-0 px-3 sm:px-6 md:px-8 mx-1 sm:mx-2 md:mx-4">
                     <div className="flex items-center justify-center h-12 sm:h-16 md:h-20 w-24 sm:w-32 md:w-40">
                       {client.logoUrl || client.logo ? (
-                        <img
+                        <ResponsiveImage
                           src={client.logoUrl || client.logo}
                           alt={client.name}
+                          sizes="160px"
+                          fullResolution={false}
                           loading="lazy"
                           decoding="async"
                           className="max-h-full max-w-full object-contain transition-all duration-300"
@@ -404,9 +406,11 @@ const HomePage = () => {
                   <div key={`third-${client.id}-${index}`} className="flex-shrink-0 px-3 sm:px-6 md:px-8 mx-1 sm:mx-2 md:mx-4">
                     <div className="flex items-center justify-center h-12 sm:h-16 md:h-20 w-24 sm:w-32 md:w-40">
                       {client.logoUrl || client.logo ? (
-                        <img
+                        <ResponsiveImage
                           src={client.logoUrl || client.logo}
                           alt={client.name}
+                          sizes="160px"
+                          fullResolution={false}
                           loading="lazy"
                           decoding="async"
                           className="max-h-full max-w-full object-contain transition-all duration-300"
@@ -426,9 +430,11 @@ const HomePage = () => {
                   <div key={`fourth-${client.id}-${index}`} className="flex-shrink-0 px-3 sm:px-6 md:px-8 mx-1 sm:mx-2 md:mx-4">
                     <div className="flex items-center justify-center h-12 sm:h-16 md:h-20 w-24 sm:w-32 md:w-40">
                       {client.logoUrl || client.logo ? (
-                        <img
+                        <ResponsiveImage
                           src={client.logoUrl || client.logo}
                           alt={client.name}
+                          sizes="160px"
+                          fullResolution={false}
                           loading="lazy"
                           decoding="async"
                           className="max-h-full max-w-full object-contain transition-all duration-300"
@@ -448,9 +454,11 @@ const HomePage = () => {
                   <div key={`fifth-${client.id}-${index}`} className="flex-shrink-0 px-3 sm:px-6 md:px-8 mx-1 sm:mx-2 md:mx-4">
                     <div className="flex items-center justify-center h-12 sm:h-16 md:h-20 w-24 sm:w-32 md:w-40">
                       {client.logoUrl || client.logo ? (
-                        <img
+                        <ResponsiveImage
                           src={client.logoUrl || client.logo}
                           alt={client.name}
+                          sizes="160px"
+                          fullResolution={false}
                           loading="lazy"
                           decoding="async"
                           className="max-h-full max-w-full object-contain transition-all duration-300"
@@ -470,9 +478,11 @@ const HomePage = () => {
                   <div key={`sixth-${client.id}-${index}`} className="flex-shrink-0 px-3 sm:px-6 md:px-8 mx-1 sm:mx-2 md:mx-4">
                     <div className="flex items-center justify-center h-12 sm:h-16 md:h-20 w-24 sm:w-32 md:w-40">
                       {client.logoUrl || client.logo ? (
-                        <img
+                        <ResponsiveImage
                           src={client.logoUrl || client.logo}
                           alt={client.name}
+                          sizes="160px"
+                          fullResolution={false}
                           loading="lazy"
                           decoding="async"
                           className="max-h-full max-w-full object-contain transition-all duration-300"
@@ -492,9 +502,11 @@ const HomePage = () => {
                   <div key={`seventh-${client.id}-${index}`} className="flex-shrink-0 px-3 sm:px-6 md:px-8 mx-1 sm:mx-2 md:mx-4">
                     <div className="flex items-center justify-center h-12 sm:h-16 md:h-20 w-24 sm:w-32 md:w-40">
                       {client.logoUrl || client.logo ? (
-                        <img
+                        <ResponsiveImage
                           src={client.logoUrl || client.logo}
                           alt={client.name}
+                          sizes="160px"
+                          fullResolution={false}
                           loading="lazy"
                           decoding="async"
                           className="max-h-full max-w-full object-contain transition-all duration-300"
@@ -514,9 +526,11 @@ const HomePage = () => {
                   <div key={`eighth-${client.id}-${index}`} className="flex-shrink-0 px-3 sm:px-6 md:px-8 mx-1 sm:mx-2 md:mx-4">
                     <div className="flex items-center justify-center h-12 sm:h-16 md:h-20 w-24 sm:w-32 md:w-40">
                       {client.logoUrl || client.logo ? (
-                        <img
+                        <ResponsiveImage
                           src={client.logoUrl || client.logo}
                           alt={client.name}
+                          sizes="160px"
+                          fullResolution={false}
                           loading="lazy"
                           decoding="async"
                           className="max-h-full max-w-full object-contain transition-all duration-300"
@@ -798,9 +812,11 @@ const HomePage = () => {
                   </blockquote>
                   <figcaption className="mt-6 flex items-center gap-4">
                     {testimonial.photoUrl && (
-                      <img
+                      <ResponsiveImage
                         src={resolveImageUrl(testimonial.photoUrl)}
                         alt=""
+                        sizes="48px"
+                        fullResolution={false}
                         loading="lazy"
                         decoding="async"
                         className="w-12 h-12 rounded-full object-cover bg-cream-100 flex-shrink-0"

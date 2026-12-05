@@ -6,6 +6,7 @@ import {
   RotateCcw, Trash2, Unlink, X,
 } from 'lucide-react';
 import { resolveFileUrl, resolveImageUrl } from '../../../utils/apiHelpers';
+import ResponsiveImage from '../../ui/ResponsiveImage';
 import {
   deleteMediaFiles, deleteMediaVersion, detachMedia, getMediaDetails, renameMedia, replaceMedia, restoreMediaVersion,
 } from '../../../services/mediaManagerService';
@@ -208,9 +209,6 @@ export default function MediaDetailPanel({ kind, url, onClose, onChanged, onEdit
   const mentions = data?.mentions || [];
   const versions = data?.versions || [];
   const editable = kind === 'image' && data?.on_disk && isEditableImage(data?.url);
-  const preview = data && (kind === 'image'
-    ? resolveImageUrl(data.renditions?.sizes?.[2]?.url || data.url)
-    : null);
 
   return createPortal(
     <div className="fixed inset-0 z-[10040] flex justify-end bg-black/50" onMouseDown={onClose}>
@@ -243,12 +241,13 @@ export default function MediaDetailPanel({ kind, url, onClose, onChanged, onEdit
               <div className="flex items-center justify-center bg-dark-900 bg-[length:16px_16px] bg-[linear-gradient(45deg,#1f1f1f_25%,transparent_25%),linear-gradient(-45deg,#1f1f1f_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#1f1f1f_75%),linear-gradient(-45deg,transparent_75%,#1f1f1f_75%)] p-4">
                 {kind === 'image' ? (
                   <a href={fileUrl(kind, data.url)} target="_blank" rel="noreferrer" title="Open full size">
-                    <img src={preview} alt="" className="max-h-[42vh] w-auto max-w-full object-contain" onError={(e) => {
-                      if (!e.currentTarget.dataset.fellBack) {
-                        e.currentTarget.dataset.fellBack = '1';
-                        e.currentTarget.src = resolveImageUrl(data.url);
-                      }
-                    }} />
+                    <ResponsiveImage
+                      src={resolveImageUrl(data.url)}
+                      alt=""
+                      sizes="(min-width: 768px) 560px, 100vw"
+                      fullResolution={false}
+                      className="max-h-[42vh] w-auto max-w-full object-contain"
+                    />
                   </a>
                 ) : (
                   <a href={fileUrl(kind, data.url)} target="_blank" rel="noreferrer" className="flex flex-col items-center gap-2 py-2 text-dark-100 hover:text-primary-300">
@@ -402,7 +401,7 @@ export default function MediaDetailPanel({ kind, url, onClose, onChanged, onEdit
                   <li className="flex items-center gap-3 rounded-lg border border-primary-600/40 bg-primary-500/5 p-2">
                     <div className="h-12 w-12 shrink-0 overflow-hidden rounded bg-dark-900">
                       {kind === 'image'
-                        ? <img src={resolveImageUrl(data.thumbnail_url || data.url)} alt="" className="h-full w-full object-contain" />
+                        ? <ResponsiveImage src={resolveImageUrl(data.url)} alt="" sizes="48px" fullResolution={false} className="h-full w-full object-contain" />
                         : <FileText className="m-3 h-6 w-6 text-dark-300" />}
                     </div>
                     <div className="min-w-0 flex-1 text-xs">
@@ -414,12 +413,7 @@ export default function MediaDetailPanel({ kind, url, onClose, onChanged, onEdit
                     <li key={v.id} className="flex items-center gap-3 rounded-lg border border-dark-600 p-2">
                       <a href={fileUrl(kind, v.url)} target="_blank" rel="noreferrer" className="h-12 w-12 shrink-0 overflow-hidden rounded bg-dark-900" title="Open this version">
                         {kind === 'image'
-                          ? <img src={resolveImageUrl(v.thumbnail_url || v.url)} alt="" loading="lazy" className="h-full w-full object-contain" onError={(e) => {
-                            if (!e.currentTarget.dataset.fellBack) {
-                              e.currentTarget.dataset.fellBack = '1';
-                              e.currentTarget.src = resolveImageUrl(v.url);
-                            }
-                          }} />
+                          ? <ResponsiveImage src={resolveImageUrl(v.url)} alt="" sizes="48px" fullResolution={false} loading="lazy" className="h-full w-full object-contain" />
                           : <FileText className="m-3 h-6 w-6 text-dark-300" />}
                       </a>
                       <div className="min-w-0 flex-1 text-xs">

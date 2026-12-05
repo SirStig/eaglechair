@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import apiClient from '../../../config/apiClient';
 import { buildProductUrl, resolveImageUrl } from '../../../utils/apiHelpers';
+import ResponsiveImage from '../../ui/ResponsiveImage';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
 import { useSetUrlParams, useUrlState } from '../../../hooks/useUrlState';
 import ProductAnalyticsPanel from '../ProductAnalyticsPanel';
@@ -569,7 +570,7 @@ const Analytics = () => {
                             <div className="flex items-center gap-3">
                               <span className="w-4 flex-shrink-0 text-right text-xs tabular-nums text-dark-300">{i + 1}</span>
                               <div className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-md bg-white/[0.06]">
-                                {image && <img src={image} alt="" className="h-full w-full object-contain" loading="lazy" />}
+                                {image && <ResponsiveImage src={image} alt="" sizes="40px" fullResolution={false} className="h-full w-full object-contain" loading="lazy" />}
                               </div>
                               <div className="min-w-0 flex-1">
                                 <button

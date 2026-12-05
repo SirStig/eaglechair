@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { resolveImageUrl } from '../../utils/apiHelpers';
+import ResponsiveImage from './ResponsiveImage';
 import { readSupplier } from '../../utils/productOptions';
 
 const ArrowIcon = ({ className = 'h-4 w-4' }) => (
@@ -36,9 +37,11 @@ export function SupplierIcon({ source, size = 'sm', box: boxClass }) {
   return (
     <span className={`${box} flex shrink-0 items-center justify-center overflow-hidden border border-cream-200 bg-white`}>
       {src ? (
-        <img
+        <ResponsiveImage
           src={src}
           alt=""
+          sizes="64px"
+          fullResolution={false}
           loading="lazy"
           referrerPolicy="no-referrer"
           className="h-3/4 w-3/4 object-contain"

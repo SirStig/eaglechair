@@ -3,6 +3,7 @@ import Card from '../../ui/Card';
 import Button from '../../ui/Button';
 import apiClient from '../../../config/apiClient';
 import { resolveImageUrl } from '../../../utils/apiHelpers';
+import ResponsiveImage from '../../ui/ResponsiveImage';
 import { Edit, Trash2, Link2, X, Plus, RotateCcw, ExternalLink } from 'lucide-react';
 import SupplierLinkEditor from './SupplierLinkEditor';
 import { SUPPLIER_TYPE_OPTIONS, supplierTypeLabel } from './supplierLinkTypes';
@@ -258,9 +259,11 @@ const SupplierLinkManagement = () => {
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-3">
                     {source.logo_url ? (
-                      <img
+                      <ResponsiveImage
                         src={resolveImageUrl(source.logo_url)}
                         alt=""
+                        sizes="64px"
+                        fullResolution={false}
                         className="h-9 w-16 shrink-0 rounded border border-dark-600 bg-white object-contain p-0.5"
                       />
                     ) : (

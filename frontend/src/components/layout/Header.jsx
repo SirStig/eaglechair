@@ -18,8 +18,7 @@ import {
   buildProductUrl,
   getProductImage,
   ensureResolvedImageUrl,
-  getImageSrcSet,
-  CATEGORY_TILE_IMAGE_SIZES,
+  firstSharpVariantUrl,
 } from '../../utils/apiHelpers';
 import ResponsiveImage from '../ui/ResponsiveImage';
 
@@ -133,16 +132,11 @@ const Header = ({ isMobileMenuOpen, setIsMobileMenuOpen }) => {
       categories.slice(0, 5).forEach(category => {
         const imageUrl = category.banner_image_url || category.image;
         if (!imageUrl) return;
-        const img = new Image();
-        // Match CategoryTile's srcset/sizes so the preloaded candidate
-        // is the one the dropdown actually renders.
         const resolved = ensureResolvedImageUrl(imageUrl);
-        const srcSet = getImageSrcSet(resolved);
-        if (srcSet) {
-          img.sizes = CATEGORY_TILE_IMAGE_SIZES;
-          img.srcset = srcSet;
-        }
-        img.src = resolved;
+        const img = new Image();
+        // Warm the smallest sharp rung only. The tile climbs the rest when it
+        // opens; preloading the srcset candidate used to pull 2400px files.
+        img.src = firstSharpVariantUrl(resolved) || resolved;
       });
     } catch (error) {
       // Non-critical, just log debug

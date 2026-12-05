@@ -5,9 +5,9 @@ export const DEFAULT_LOGO = '/assets/eagle-chair-logo-white.png';
 
 /**
  * Company logo for dark backgrounds from Site Settings (an upload, kept at
- * full resolution) or the bundled white default. It's shown ~48-64px tall, so request a small rendition
- * instead of the original, skip the blurred placeholder (a blurry logo looks
- * broken) and never upgrade to full resolution.
+ * full resolution) or the bundled white default. It's shown ~48-64px tall, so
+ * request a small sharp rung instead of the original and never climb to the
+ * full-resolution file.
  */
 const SiteLogo = ({ src, alt = 'Eagle Chair', sizes = '320px', onError, ...rest }) => (
   <ResponsiveImage

@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ChevronDown, ExternalLink, FileText, Mail, Phone, Plus, RotateCcw, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, FileText, Mail, Phone, Plus, RotateCcw, X } from 'lucide-react';
 import { useSupportChat } from './supportChatContext';
 import { EAGLE_MARK, launcherBottom } from './brand';
 import { safeHref, safeImage } from './safeLinks';
@@ -166,7 +166,19 @@ const ProductRow = ({ product, onNavigate }) => {
       <div className="flex gap-3 p-3">
         <Thumb src={product.image} alt="" className="h-14 w-14 flex-shrink-0 rounded-md" />
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-sm font-semibold leading-snug text-stone-900" title={product.name}>{product.name}</p>
+          {/* The name opens the product page; off-site urls render as plain text */}
+          {url ? (
+            <Link
+              to={url}
+              onClick={onNavigate}
+              title={product.name}
+              className="line-clamp-2 text-sm font-semibold leading-snug text-stone-900 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+            >
+              {product.name}
+            </Link>
+          ) : (
+            <p className="line-clamp-2 text-sm font-semibold leading-snug text-stone-900" title={product.name}>{product.name}</p>
+          )}
           {meta && <p className="mt-0.5 truncate text-xs text-stone-600">{meta}</p>}
           {product.lead_time && <p className="truncate text-xs text-stone-500">{product.lead_time}</p>}
           {product.notes?.length > 0 && (
@@ -202,18 +214,6 @@ const ProductRow = ({ product, onNavigate }) => {
         {expanded && (
           <>
             <ExpandedDetail productId={product.id} />
-            {url && (
-              <div className="px-3 pb-3">
-                <Link
-                  to={url}
-                  onClick={onNavigate}
-                  className="inline-flex items-center gap-1 text-xs text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline"
-                >
-                  View product page
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </Link>
-              </div>
-            )}
           </>
         )}
       </div>
@@ -288,7 +288,7 @@ const QuoteSummary = ({ block, active }) => {
         {(block.items || []).map((item) => (
           <li key={`${item.index}-${item.product_id}`} className="flex items-start justify-between gap-2 py-1.5">
             <div className="min-w-0">
-              <p className="text-stone-900">{item.quantity} × {item.name}</p>
+              <p className="text-stone-900 [overflow-wrap:anywhere]">{item.quantity} × {item.name}</p>
               <p className="text-xs text-stone-500">
                 {[item.model_number, item.finish, item.upholstery, item.notes].filter(Boolean).join(' · ')}
               </p>
@@ -310,8 +310,8 @@ const QuoteSummary = ({ block, active }) => {
         <dl className="mt-2 grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 border-t border-stone-200 pt-2 text-xs">
           {fields.map((f) => (
             <div key={f.label} className="contents">
-              <dt className="text-stone-500">{f.label}</dt>
-              <dd className="break-words text-stone-900">{f.value}</dd>
+              <dt className="whitespace-nowrap text-stone-500">{f.label}</dt>
+              <dd className="min-w-0 text-stone-900 [overflow-wrap:anywhere]">{f.value}</dd>
             </div>
           ))}
         </dl>
@@ -397,7 +397,7 @@ const QuickView = ({ productId, onBack, onNavigate }) => {
           Back
         </button>
       </div>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 [scrollbar-color:#d6d3d1_transparent] [scrollbar-width:thin]">
         {!ready && (
           <p className="text-sm text-stone-500">{detail === 'error' ? "Details aren't available right now." : 'Loading…'}</p>
         )}
@@ -409,7 +409,7 @@ const QuickView = ({ productId, onBack, onNavigate }) => {
               </div>
             )}
             <div>
-              <h3 className="text-base font-semibold text-stone-900">{detail.name}</h3>
+              <p role="heading" aria-level={3} className="text-base font-semibold leading-snug text-stone-900">{detail.name}</p>
               <MetaLine product={detail} />
             </div>
             {detail.short_description && <p className="text-sm leading-relaxed text-stone-600">{detail.short_description}</p>}
@@ -681,9 +681,10 @@ const SupportChatPanel = () => {
             <img src={EAGLE_MARK} alt="" className="h-full w-full object-contain" />
           </span>
           <div className="min-w-0">
-            <h2 id={titleId} ref={headingRef} tabIndex={-1} className="font-sans text-sm font-semibold text-stone-900 focus:outline-none">
+            {/* role=heading, not <h2>: the site's mobile h1-h3 sizes are !important */}
+            <p id={titleId} ref={headingRef} tabIndex={-1} role="heading" aria-level={2} className="text-sm font-semibold leading-5 text-stone-900 focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0">
               Eagle Bot
-            </h2>
+            </p>
             <p className="text-xs text-stone-500">Eagle Chair's automated assistant</p>
           </div>
         </div>
@@ -714,7 +715,7 @@ const SupportChatPanel = () => {
       <div className="flex min-h-0 min-w-0 flex-1">
         {showThread && (
           <div className={`flex min-h-0 min-w-0 flex-col ${split ? 'w-[360px] flex-shrink-0 border-r border-stone-200' : 'flex-1'}`}>
-            <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-4" aria-live="polite" aria-label="Conversation with Eagle Bot">
+            <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-4 [scrollbar-color:#d6d3d1_transparent] [scrollbar-width:thin]" aria-live="polite" aria-label="Conversation with Eagle Bot">
               {thread.map((message) => (
                 message.role === 'user' ? (
                   <p key={message.id} className="ml-auto w-fit max-w-[85%] break-words rounded-2xl rounded-tr-md bg-amber-50 px-3 py-2 text-sm text-stone-900 ring-1 ring-inset ring-amber-200">

@@ -6,6 +6,7 @@ import apiClient from '../../../config/apiClient';
 import { useAdminRefresh } from '../../../contexts/AdminRefreshContext';
 import { useAuthStore } from '../../../store/authStore';
 import { resolveImageUrl } from '../../../utils/apiHelpers';
+import ResponsiveImage from '../../ui/ResponsiveImage';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
 import { Delta, EmptyRow, RankedList, Sparkline } from '../analyticsUi';
 import { RESOURCE_TYPE_LABELS, formatNumber } from '../analyticsFormat';
@@ -317,7 +318,7 @@ const DashboardOverview = ({ onNavigate, inquiryUnread = 0 }) => {
                   <li key={p.product_id} className="flex items-center gap-3 px-5 py-2.5">
                     <span className="w-4 flex-shrink-0 text-right text-xs tabular-nums text-dark-300">{i + 1}</span>
                     <div className="h-9 w-9 flex-shrink-0 overflow-hidden rounded-md bg-white/[0.06]">
-                      {image && <img src={image} alt="" className="h-full w-full object-contain" loading="lazy" />}
+                      {image && <ResponsiveImage src={image} alt="" sizes="36px" fullResolution={false} className="h-full w-full object-contain" loading="lazy" />}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-dark-50">{p.name}</p>

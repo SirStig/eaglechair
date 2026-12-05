@@ -106,6 +106,7 @@ const HeroCarousel = ({ slides, onUpdateSlide, loading, renderSkeleton }) => {
                   alt={slide.title}
                   className="absolute inset-0 w-full h-full min-w-full min-h-full object-cover object-center img-sharp"
                   priority={index === 0}
+                  fetchpriority={index === 0 ? 'high' : 'low'}
                 />
               )}
               <div className="absolute inset-0 bg-black/50" />

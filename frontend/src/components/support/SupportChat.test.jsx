@@ -95,9 +95,13 @@ describe('Eagle Bot widget', () => {
     expect(screen.queryByText('Script')).toBeNull();
     expect(screen.getByRole('link', { name: 'Catalog' }).getAttribute('href')).toBe('/products');
     expect(document.querySelector('img[src="x"]')).toBeNull();
-    // The card with an off-site url renders without a product link
-    expect(screen.getAllByRole('link', { name: /View product page/ })).toHaveLength(1);
-    expect(screen.getAllByText(/List \$189\.00/).length).toBeGreaterThan(0);
+    // The card with an off-site url renders its name without a link
+    expect(screen.getByRole('link', { name: 'Bistro Side Chair' }).getAttribute('href')).toBe('/products/seating/side/bistro');
+    expect(screen.queryByRole('link', { name: 'Offsite Chair' })).toBeNull();
+    expect(screen.getAllByText('Offsite Chair').length).toBeGreaterThan(0);
+    // Match reasons show; prices never do
+    expect(screen.getAllByText('Wood frame').length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toMatch(/\$|List price/);
 
     // Expand and quick view don't navigate
     fireEvent.click(screen.getAllByRole('button', { name: /Details/ })[0]);
@@ -108,7 +112,7 @@ describe('Eagle Bot widget', () => {
 
     // Following the product link keeps Eagle Bot and its thread
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('link', { name: /View product page/ })[0]);
+      fireEvent.click(screen.getByRole('link', { name: 'Bistro Side Chair' }));
     });
     expect(screen.getByTestId('where').textContent).toBe('/products/seating/side/bistro');
     expect(screen.getByText('Welcome text from template')).toBeTruthy();
@@ -120,7 +124,7 @@ describe('Eagle Bot widget', () => {
     renderSite();
     fireEvent.click(screen.getByRole('button', { name: /^Ask Eagle Bot/ }));
     await screen.findByText('Welcome text from template');
-    fireEvent.click(screen.getAllByRole('button', { name: /Add to quote request/ })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Add to quote/ })[0]);
     await waitFor(() =>
       expect(send).toHaveBeenCalledWith({ type: 'add_item', product_id: 7, quantity: 1 }),
     );
