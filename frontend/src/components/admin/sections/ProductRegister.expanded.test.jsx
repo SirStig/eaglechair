@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -62,12 +63,14 @@ function LocationProbe() {
 
 function renderRegister() {
   return render(
-    <MemoryRouter initialEntries={['/admin/register']}>
-      <ToastProvider>
-        <LocationProbe />
-        <ProductRegister />
-      </ToastProvider>
-    </MemoryRouter>
+    <StrictMode>
+      <MemoryRouter initialEntries={['/admin/register']}>
+        <ToastProvider>
+          <LocationProbe />
+          <ProductRegister />
+        </ToastProvider>
+      </MemoryRouter>
+    </StrictMode>
   );
 }
 
@@ -78,6 +81,21 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+describe('ProductRegister row selection', () => {
+  it('stays selected after one checkbox click and a row click does not clear it', async () => {
+    renderRegister();
+    const box = await screen.findByRole('checkbox', { name: 'Select 5242' });
+    fireEvent.click(box);
+    expect(box.checked).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(box.checked).toBe(true);
+    expect(screen.getByTestId('location').textContent).toBe('/admin/register');
+
+    fireEvent.click(screen.getByText('Lobo'));
+    expect(box.checked).toBe(true);
+  });
 });
 
 describe('ProductRegister variation chevron', () => {
