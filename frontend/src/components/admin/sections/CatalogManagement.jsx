@@ -152,9 +152,7 @@ const CatalogManagement = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Publishing"
         title="Virtual Catalogs"
-        description="Manage virtual catalogs and downloadable guides."
         actions={
           <Button onClick={handleCreate} className="bg-primary-600 hover:bg-primary-500">
             <Plus className="w-4 h-4 mr-2" />

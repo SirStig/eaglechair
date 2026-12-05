@@ -182,7 +182,6 @@ const InquiryManagement = ({ onUnreadChange }) => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Sales"
         title="Inquiries"
         description={
           <>

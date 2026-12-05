@@ -771,7 +771,6 @@ const CategoryManagement = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Products"
         title="Categories"
         description="Drag categories, then expand one and drag its subcategories. That order is the catalog Recommended sort."
         actions={

@@ -173,7 +173,6 @@ const SupplierLinkManagement = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Materials & Options"
         title="Supplier Links"
         description="Outside catalogs we order from on request, like any Wilsonart laminate, instead of keeping our own swatch list. Tick them on products to show the links on the website."
         actions={

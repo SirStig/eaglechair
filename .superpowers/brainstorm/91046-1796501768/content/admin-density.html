@@ -1,0 +1,559 @@
+<style>
+  .previews { grid-template-columns: 1fr !important; }
+  .previews .card-image {
+    aspect-ratio: auto !important;
+    display: block !important;
+    background: #070707 !important;
+    padding: 0 !important;
+  }
+  .rec {
+    display: inline-block;
+    margin-left: 0.4rem;
+    padding: 0.1rem 0.4rem;
+    border-radius: 999px;
+    background: #f4a52d;
+    color: #1a1a1a;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    vertical-align: 2px;
+  }
+  .note { margin: 0 0 1.25rem; color: var(--text-secondary); font-size: 0.9rem; }
+  .screen-label {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0 0 0.6rem;
+  }
+  .screen-label strong { font-size: 0.95rem; }
+  .screen-label span { color: var(--text-secondary); font-size: 0.8rem; }
+
+  .win {
+    display: grid;
+    grid-template-columns: 148px 1fr;
+    min-height: 0;
+    background: #0a0a0a;
+    color: #d4d4d4;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 11px;
+    line-height: 1.3;
+    text-align: left;
+  }
+  .side {
+    border-right: 1px solid rgba(255,255,255,0.06);
+    padding: 10px 8px 12px;
+    background: #0a0a0a;
+  }
+  .brand {
+    font-family: Palatino, "Iowan Old Style", Georgia, serif;
+    font-weight: 700;
+    font-size: 13px;
+    padding: 2px 8px 10px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .grp {
+    margin: 8px 8px 3px;
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #6b6b6b;
+  }
+  .ni {
+    padding: 4px 8px;
+    border-radius: 5px;
+    color: #a3a3a3;
+  }
+  .ni.on {
+    background: rgba(255,255,255,0.06);
+    color: #f2f2f2;
+    box-shadow: inset 2px 0 0 #f4a52d;
+  }
+  .col { background: #121212; min-width: 0; }
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 34px;
+    padding: 0 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    color: #8a8a8a;
+  }
+  .crumb b { color: #d4d4d4; font-weight: 600; }
+  .search {
+    width: 120px;
+    height: 20px;
+    border-radius: 5px;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: #1a1a1a;
+    color: #6b6b6b;
+    padding: 0 8px;
+    line-height: 20px;
+  }
+  .body { padding: 12px 14px 14px; }
+  .back { color: #8a8a8a; margin-bottom: 6px; }
+  .head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .eye {
+    margin: 0 0 3px;
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #f4a52d;
+  }
+  .ttl {
+    font-family: Palatino, "Iowan Old Style", Georgia, serif;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: #f2f2f2;
+  }
+  .desc { margin-top: 3px; color: #8a8a8a; max-width: 420px; }
+  .btns { display: flex; gap: 6px; flex-shrink: 0; }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 11px;
+  }
+  .btn.gold { background: #f4a52d; color: #1a1a1a; }
+  .btn.ghost { border: 1px solid #3a3a3a; color: #d4d4d4; }
+  .btn.sm { height: 22px; font-size: 10px; }
+
+  .fatwrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px;
+    margin-bottom: 10px;
+    background: #2d2d2d;
+    border: 1px solid #3a3a3a;
+    border-radius: 12px;
+  }
+  .fat {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    color: #a3a3a3;
+    font-weight: 600;
+    font-size: 12px;
+  }
+  .fat i {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    background: currentColor;
+    opacity: 0.55;
+  }
+  .fat.on {
+    background: #3a2e12;
+    border: 1px solid #f4a52d;
+    color: #f4a52d;
+  }
+
+  .strip {
+    display: flex;
+    gap: 2px;
+    margin: -2px 0 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .stab {
+    padding: 6px 8px 7px;
+    color: #8a8a8a;
+    font-weight: 550;
+    white-space: nowrap;
+  }
+  .stab.on {
+    color: #f4a52d;
+    box-shadow: inset 0 -2px 0 #f4a52d;
+  }
+
+  .railwrap { display: grid; grid-template-columns: 118px 1fr; gap: 12px; }
+  .rail {
+    display: flex;
+    flex-direction: column;
+    padding-top: 2px;
+  }
+  .ri {
+    padding: 4px 8px;
+    border-left: 2px solid transparent;
+    color: #8a8a8a;
+  }
+  .ri.on {
+    border-left-color: #f4a52d;
+    color: #f2f2f2;
+    background: rgba(244,165,45,0.06);
+  }
+
+  .index {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    position: sticky;
+    top: 0;
+  }
+  .ix { color: #8a8a8a; }
+  .ix.on { color: #f4a52d; font-weight: 650; }
+
+  .secname {
+    margin: 8px 0 6px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+    font-size: 11px;
+    font-weight: 650;
+    color: #f2f2f2;
+  }
+  .secname:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+  .grid2.loose { gap: 12px 14px; }
+  .fld label, .fld .lb {
+    display: block;
+    margin-bottom: 3px;
+    color: #a3a3a3;
+    font-size: 10px;
+  }
+  .loose .fld .lb { margin-bottom: 5px; font-size: 11px; }
+  .in {
+    height: 24px;
+    border-radius: 6px;
+    border: 1px solid #3a3a3a;
+    background: #242424;
+    color: #e8e8e8;
+    padding: 0 8px;
+    line-height: 24px;
+  }
+  .loose .in { height: 32px; line-height: 32px; border-radius: 8px; }
+  .dock {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 10px;
+    padding: 8px;
+    border-radius: 10px;
+    background: #1a1a1a;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+
+  .pills { display: flex; gap: 4px; margin-bottom: 8px; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 6px;
+    color: #a3a3a3;
+  }
+  .pill.on { background: rgba(255,255,255,0.08); color: #f2f2f2; }
+  .count {
+    padding: 0 4px;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.06);
+    color: #8a8a8a;
+    font-size: 10px;
+  }
+  .pill.on .count { background: rgba(244,165,45,0.15); color: #f4a52d; }
+  table.cat { width: 100%; border-collapse: collapse; }
+  table.cat th {
+    text-align: left;
+    font-weight: 600;
+    color: #8a8a8a;
+    padding: 4px 8px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  table.cat td {
+    padding: 5px 8px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    color: #d4d4d4;
+  }
+  table.cat tr:hover td { background: rgba(255,255,255,0.02); }
+  .tag {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(16,185,129,0.12);
+    color: #6ee7b7;
+    font-size: 10px;
+  }
+  .pair { display: grid; grid-template-columns: 1.35fr 0.9fr; }
+  .pair .win + .win { border-left: 1px solid rgba(255,255,255,0.06); }
+  .more { margin-top: 8px; color: #6b6b6b; font-size: 10px; }
+</style>
+
+<h2>Quiet the whole admin</h2>
+<p class="subtitle">Same sidebar, gold, and coal. Lists get one compact scale. The choice is how a long editor, like a product, holds ten sections without a bulky tab bar.</p>
+
+<div class="screen-label">
+  <strong>Shared, on every direction</strong>
+  <span>Catalog, quotes, families, finishes, and the other lists</span>
+</div>
+<div class="mockup" style="margin-bottom:1.5rem">
+  <div class="mockup-header">List pages and short editors. Smaller header, no gold eyebrow, rows you can scan.</div>
+  <div class="mockup-body" style="padding:0">
+    <div class="win">
+      <div class="side">
+        <div class="brand">Eagle Chair</div>
+        <div class="grp">Overview</div>
+        <div class="ni">Dashboard</div>
+        <div class="ni">Analytics</div>
+        <div class="grp">Products</div>
+        <div class="ni on">Product Catalog</div>
+        <div class="ni">Product Register</div>
+        <div class="ni">Categories</div>
+        <div class="ni">Product Families</div>
+        <div class="grp">Materials</div>
+        <div class="ni">Finishes</div>
+        <div class="ni">Upholstery</div>
+      </div>
+      <div class="col">
+        <div class="top">
+          <div class="crumb">Products / <b>Product Catalog</b></div>
+          <div class="search">Search</div>
+        </div>
+        <div class="body">
+          <div class="head">
+            <div>
+              <div class="ttl">Product Catalog</div>
+            </div>
+            <div class="btns"><span class="btn gold btn sm">New product</span></div>
+          </div>
+          <div class="pills">
+            <span class="pill on">Active <span class="count">128</span></span>
+            <span class="pill">Archived <span class="count">14</span></span>
+          </div>
+          <table class="cat">
+            <thead>
+              <tr><th>Model</th><th>Name</th><th>Family</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>6246</td><td>Alpine Side Chair</td><td>Alpine</td><td><span class="tag">Active</span></td></tr>
+              <tr><td>3100</td><td>Banquet Chair</td><td>Banquet</td><td><span class="tag">Active</span></td></tr>
+              <tr><td>5018</td><td>Barstool</td><td>Barstools</td><td><span class="tag">Active</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p class="note">Click the product editor you want. Short editors (a finish, a color, a category) use the compact form with no tabs. Save and Cancel live in one place.</p>
+
+<div class="cards previews">
+  <div class="card" data-choice="strip" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="pair">
+        <div class="win">
+          <div class="side">
+            <div class="brand">Eagle Chair</div>
+            <div class="grp">Products</div>
+            <div class="ni on">Product Catalog</div>
+            <div class="ni">Families</div>
+            <div class="ni">Categories</div>
+            <div class="grp">Materials</div>
+            <div class="ni">Finishes</div>
+            <div class="ni">Upholstery</div>
+          </div>
+          <div class="col">
+            <div class="top"><div class="crumb">Catalog / <b>Alpine Side Chair</b></div><div class="search">Search</div></div>
+            <div class="body">
+              <div class="back">Back to catalog</div>
+              <div class="head">
+                <div class="ttl">Alpine Side Chair</div>
+                <div class="btns"><span class="btn gold btn sm">Save product</span></div>
+              </div>
+              <div class="strip">
+                <span class="stab on">Basic</span>
+                <span class="stab">Pricing</span>
+                <span class="stab">Dimensions</span>
+                <span class="stab">Images</span>
+                <span class="stab">Materials</span>
+                <span class="stab">Features</span>
+                <span class="stab">Variations</span>
+                <span class="stab">Certs</span>
+                <span class="stab">SEO</span>
+                <span class="stab">Activity</span>
+              </div>
+              <div class="grid2">
+                <div class="fld"><div class="lb">Product name</div><div class="in">Alpine Side Chair</div></div>
+                <div class="fld"><div class="lb">Model number</div><div class="in">6246</div></div>
+                <div class="fld"><div class="lb">Model suffix</div><div class="in">WB</div></div>
+                <div class="fld"><div class="lb">Slug</div><div class="in">alpine-side-chair</div></div>
+                <div class="fld"><div class="lb">Category</div><div class="in">Dining</div></div>
+                <div class="fld"><div class="lb">Family</div><div class="in">Alpine</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="win" style="grid-template-columns:1fr">
+          <div class="col">
+            <div class="top"><div>Today, for comparison</div></div>
+            <div class="body">
+              <div class="eye">Products</div>
+              <div class="ttl" style="font-size:16px">Alpine Side Chair</div>
+              <div class="desc">Edit product details, pricing, images and variations</div>
+              <div class="btns" style="margin:8px 0">
+                <span class="btn ghost btn sm">Cancel</span>
+                <span class="btn gold btn sm">Save Product</span>
+              </div>
+              <div class="fatwrap">
+                <span class="fat on"><i></i>Basic Info</span>
+                <span class="fat"><i></i>Pricing</span>
+                <span class="fat"><i></i>Dimensions</span>
+                <span class="fat"><i></i>Images &amp; Docs</span>
+                <span class="fat"><i></i>Materials</span>
+                <span class="fat"><i></i>Features</span>
+                <span class="fat"><i></i>Variations</span>
+                <span class="fat"><i></i>Certifications</span>
+              </div>
+              <div class="grid2 loose">
+                <div class="fld"><div class="lb">Product name</div><div class="in">Alpine Side Chair</div></div>
+                <div class="fld"><div class="lb">Model number</div><div class="in">6246</div></div>
+              </div>
+              <div class="dock">
+                <span class="btn ghost btn sm">Cancel</span>
+                <span class="btn gold btn sm">Save product</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A. Quiet tab strip <span class="rec">Recommended</span></h3>
+      <p>Keep tabs. Drop the icon buttons and the card around them, so ten sections sit on one line. One Save. Forms match the compact list fields. On a narrow window the strip scrolls sideways instead of stacking into a second toolbar.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="rail" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="win">
+        <div class="side">
+          <div class="brand">Eagle Chair</div>
+          <div class="grp">Products</div>
+          <div class="ni on">Product Catalog</div>
+          <div class="ni">Families</div>
+          <div class="ni">Categories</div>
+          <div class="grp">Materials</div>
+          <div class="ni">Finishes</div>
+          <div class="ni">Upholstery</div>
+          <div class="ni">Laminates</div>
+        </div>
+        <div class="col">
+          <div class="top"><div class="crumb">Catalog / <b>Alpine Side Chair</b></div><div class="search">Search</div></div>
+          <div class="body">
+            <div class="back">Back to catalog</div>
+            <div class="head">
+              <div class="ttl">Alpine Side Chair</div>
+              <div class="btns"><span class="btn ghost btn sm">Cancel</span><span class="btn gold btn sm">Save product</span></div>
+            </div>
+            <div class="railwrap">
+              <div class="rail">
+                <div class="ri on">Basic</div>
+                <div class="ri">Pricing</div>
+                <div class="ri">Dimensions</div>
+                <div class="ri">Images</div>
+                <div class="ri">Materials</div>
+                <div class="ri">Features</div>
+                <div class="ri">Variations</div>
+                <div class="ri">Certifications</div>
+                <div class="ri">SEO</div>
+                <div class="ri">Activity</div>
+              </div>
+              <div>
+                <div class="grid2">
+                  <div class="fld"><div class="lb">Product name</div><div class="in">Alpine Side Chair</div></div>
+                  <div class="fld"><div class="lb">Model number</div><div class="in">6246</div></div>
+                  <div class="fld"><div class="lb">Model suffix</div><div class="in">WB</div></div>
+                  <div class="fld"><div class="lb">Slug</div><div class="in">alpine-side-chair</div></div>
+                  <div class="fld"><div class="lb">Category</div><div class="in">Dining</div></div>
+                  <div class="fld"><div class="lb">Family</div><div class="in">Alpine</div></div>
+                  <div class="fld"><div class="lb">Short description</div><div class="in">Side chair, wood back</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B. Section rail</h3>
+      <p>Long editors replace the tab row with a narrow list beside the form. Every section stays visible, and nothing wraps. A finish or a color stays a single form, because those pages do not have ten sections.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="stack" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="win">
+        <div class="side">
+          <div class="brand">Eagle Chair</div>
+          <div class="grp">Products</div>
+          <div class="ni on">Product Catalog</div>
+          <div class="ni">Families</div>
+          <div class="ni">Categories</div>
+          <div class="grp">Materials</div>
+          <div class="ni">Finishes</div>
+          <div class="ni">Upholstery</div>
+        </div>
+        <div class="col">
+          <div class="top"><div class="crumb">Catalog / <b>Alpine Side Chair</b></div><div class="search">Search</div></div>
+          <div class="body">
+            <div class="back">Back to catalog</div>
+            <div class="head">
+              <div class="ttl">Alpine Side Chair</div>
+              <div class="btns"><span class="btn gold btn sm">Save product</span></div>
+            </div>
+            <div class="index">
+              <span class="ix on">Basic</span>
+              <span class="ix">Pricing</span>
+              <span class="ix">Dimensions</span>
+              <span class="ix">Images</span>
+              <span class="ix">Materials</span>
+              <span class="ix">Features</span>
+              <span class="ix">Variations</span>
+              <span class="ix">Certs</span>
+              <span class="ix">SEO</span>
+              <span class="ix">Activity</span>
+            </div>
+            <div class="secname">Basic</div>
+            <div class="grid2">
+              <div class="fld"><div class="lb">Product name</div><div class="in">Alpine Side Chair</div></div>
+              <div class="fld"><div class="lb">Model number</div><div class="in">6246</div></div>
+              <div class="fld"><div class="lb">Model suffix</div><div class="in">WB</div></div>
+              <div class="fld"><div class="lb">Slug</div><div class="in">alpine-side-chair</div></div>
+            </div>
+            <div class="secname">Pricing</div>
+            <div class="grid2">
+              <div class="fld"><div class="lb">Base price</div><div class="in">$428.00</div></div>
+              <div class="fld"><div class="lb">MSRP</div><div class="in">$512.00</div></div>
+            </div>
+            <div class="more">Dimensions, images, materials, and variations continue down the page.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>C. One scrolling page</h3>
+      <p>No tabs. Sections stack under a small jump index, so Basic and Pricing are on screen together. Fast when you are checking a product. The variations block still makes this a long page.</p>
+    </div>
+  </div>
+</div>

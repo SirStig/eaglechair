@@ -214,9 +214,7 @@ const ColorManagement = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Materials & Options"
         title="Colors"
-        description="Manage color options for finishes and upholstery"
         actions={
           <Button 
             onClick={handleCreate}

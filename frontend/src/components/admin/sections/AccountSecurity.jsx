@@ -432,7 +432,6 @@ const AccountSecurity = () => {
   return (
     <AdminPage width="default">
       <AdminPageHeader
-        eyebrow="Account"
         title="Account & Security"
         icon={ShieldCheck}
         description="Your profile, password and the devices signed in to your admin account."

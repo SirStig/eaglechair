@@ -56,9 +56,7 @@ const ColorEditor = ({ color, onBack, onSave }) => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Materials & Options"
         title={color ? `Edit ${color.name}` : 'New Color'}
-        description={color ? 'Update color details and swatch' : 'Add a new color option'}
         onBack={onBack}
         backDisabled={saving}
         backLabel="Back to Colors"

@@ -130,7 +130,6 @@ const BarstoolTopEditor = ({ row, bases, publicEnabled, onBack, onSave }) => {
         onBack={onBack}
         backDisabled={saving}
         backLabel="Back to Barstools"
-        eyebrow="Products · Barstools"
         title={product?.name || 'Barstool'}
         description={`Model ${product?.model_number || '—'}. Which bases customers can pick for this stool, and the top-only images used on the customize page. The product's catalog photos are not changed.`}
         view={barstoolPublicView(row, publicEnabled)}

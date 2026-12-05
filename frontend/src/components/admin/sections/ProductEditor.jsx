@@ -6,21 +6,8 @@ import apiClient from '../../../config/apiClient';
 import { formatStockStatus } from '../../../utils/apiHelpers';
 import { slugify } from '../../../utils/slugify';
 import {
-  FileText,
-  DollarSign,
-  Ruler,
-  Image as ImageIcon,
-  RefreshCw,
-  Settings,
-  Search,
   X,
   Plus,
-  Trash2,
-  Wrench,
-  Award,
-  TrendingUp,
-  Package,
-  BarChart3,
   Puzzle,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -37,8 +24,7 @@ import RecordHistoryLink from '../RecordHistoryLink';
 import ProductAnalyticsPanel from '../ProductAnalyticsPanel';
 import useBulkSelection from '../../../hooks/useBulkSelection';
 import BulkActionBar from '../bulk/BulkActionBar';
-import FloatingDock from '../bulk/FloatingDock';
-import FitLabel from '../bulk/FitLabel';
+import AdminTabs from '../ui/AdminTabs';
 import ProductVariationsTab from './ProductVariationsTab';
 import { useUrlState, useSetUrlParams } from '../../../hooks/useUrlState';
 import { groupSupplierLinks } from './supplierLinkTypes';
@@ -118,9 +104,6 @@ const productFieldProps = (field, className, errors) => ({
 // Variations open by default when there are only a few
 const OPEN_ALL_UP_TO = 3;
 let newVariationSeq = 0;
-
-const DOCK_BUTTON =
-  'flex h-11 w-[6.5rem] sm:w-36 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-center font-medium transition-colors disabled:opacity-60';
 
 const ProductEditor = ({ product, onBack }) => {
   const toast = useToast();
@@ -772,17 +755,17 @@ const ProductEditor = ({ product, onBack }) => {
   };
 
   const tabs = [
-    { id: 'basic', label: 'Basic Info', icon: FileText },
-    { id: 'pricing', label: 'Pricing', icon: DollarSign },
-    { id: 'dimensions', label: 'Dimensions', icon: Ruler },
-    { id: 'images', label: 'Images & Docs', icon: ImageIcon },
-    { id: 'materials', label: 'Materials', icon: Wrench },
-    { id: 'features', label: 'Features', icon: Package },
-    { id: 'variations', label: 'Variations', icon: RefreshCw },
-    { id: 'certifications', label: 'Certifications', icon: Award },
-    { id: 'seo', label: 'SEO & Analytics', icon: TrendingUp },
+    { id: 'basic', label: 'Basic Info' },
+    { id: 'pricing', label: 'Pricing' },
+    { id: 'dimensions', label: 'Dimensions' },
+    { id: 'images', label: 'Images & Docs' },
+    { id: 'materials', label: 'Materials' },
+    { id: 'features', label: 'Features' },
+    { id: 'variations', label: 'Variations' },
+    { id: 'certifications', label: 'Certifications' },
+    { id: 'seo', label: 'SEO & Analytics' },
     // Saved products only: there's no traffic to show for a new one
-    ...(product?.id ? [{ id: 'activity', label: 'Site Activity', icon: BarChart3 }] : []),
+    ...(product?.id ? [{ id: 'activity', label: 'Site Activity' }] : []),
   ];
 
   const renderTabContent = () => {
@@ -2016,9 +1999,7 @@ const ProductEditor = ({ product, onBack }) => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Products"
         title={product?._isNew ? 'New Product' : (product?.name || 'Edit product')}
-        description={product?._isNew ? 'Create a new product' : 'Edit product details, pricing, images and variations'}
         onBack={onBack}
         backDisabled={saving}
         backLabel="Back to Product Catalog"
@@ -2045,37 +2026,39 @@ const ProductEditor = ({ product, onBack }) => {
         }
       />
 
-      {/* Tabs */}
-      <Card className="bg-dark-800">
-        <div className="flex gap-2 overflow-x-auto">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`
-                  px-6 py-3 font-medium transition-all whitespace-nowrap flex items-center gap-2
-                  ${activeTab === tab.id
-                    ? 'bg-primary-900 border border-primary-500 text-primary-500 rounded-lg'
-                    : 'text-dark-300 hover:text-dark-50 hover:bg-dark-700 rounded-lg'
-                  }
-                `}
-              >
-                <Icon className="w-5 h-5" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </Card>
+      <AdminTabs tabs={tabs} active={activeTab} onChange={setActiveTab} label="Product sections" />
 
-      {/* Tab Content */}
+      {activeTab === 'variations' && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={addVariation}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-primary-500/60 bg-primary-900/30 px-2.5 text-sm font-medium text-primary-300 hover:bg-primary-900/50"
+          >
+            <Plus className="h-4 w-4" />
+            Add variation
+          </button>
+          {variations.length > 1 && (
+            <button
+              type="button"
+              onClick={() =>
+                setExpandedVariations((prev) =>
+                  prev.size >= variations.length ? new Set() : new Set(variations.map(variationKey))
+                )
+              }
+              className="inline-flex h-8 items-center rounded-md border border-dark-600 bg-dark-700/60 px-2.5 text-sm font-medium text-dark-100 hover:bg-dark-700"
+            >
+              {expandedVariations.size >= variations.length ? 'Collapse all' : 'Expand all'}
+            </button>
+          )}
+        </div>
+      )}
+
       <Card>
         {renderTabContent()}
       </Card>
 
-      {activeTab === 'variations' && variationSelection.count > 0 ? (
+      {activeTab === 'variations' && variationSelection.count > 0 && (
         <BulkActionBar
           selection={variationSelection}
           actions={variationBulkActions}
@@ -2083,54 +2066,6 @@ const ProductEditor = ({ product, onBack }) => {
           confirm={false}
           quiet
         />
-      ) : (
-        <FloatingDock label="Product actions" spacer="h-24">
-          <div className="flex items-center gap-2 p-2.5">
-            {activeTab === 'variations' && (
-              <>
-                <button
-                  type="button"
-                  onClick={addVariation}
-                  className={`${DOCK_BUTTON} border-primary-500/60 bg-primary-900/30 text-primary-300 hover:bg-primary-900/50`}
-                >
-                  <Plus className="h-4 w-4 shrink-0" />
-                  <FitLabel text="Add variation" />
-                </button>
-                {variations.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExpandedVariations((prev) =>
-                        prev.size >= variations.length ? new Set() : new Set(variations.map(variationKey))
-                      )
-                    }
-                    className={`${DOCK_BUTTON} border-dark-600 bg-dark-700/60 text-dark-100 hover:bg-dark-700`}
-                  >
-                    <FitLabel text={expandedVariations.size >= variations.length ? 'Collapse all' : 'Expand all'} />
-                  </button>
-                )}
-              </>
-            )}
-            <div className="ml-auto flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onBack}
-                disabled={saving}
-                className={`${DOCK_BUTTON} hidden sm:flex border-dark-600 text-dark-200 hover:bg-dark-700`}
-              >
-                <FitLabel text="Cancel" />
-              </button>
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={saving}
-                className={`${DOCK_BUTTON} border-primary-500 bg-primary-600 text-white hover:bg-primary-500`}
-              >
-                <FitLabel text={saving ? 'Saving…' : 'Save product'} />
-              </button>
-            </div>
-          </div>
-        </FloatingDock>
       )}
     </AdminPage>
   );

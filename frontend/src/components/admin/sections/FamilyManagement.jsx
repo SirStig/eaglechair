@@ -272,9 +272,7 @@ const FamilyManagement = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Products"
         title="Product Families"
-        description="Manage product families and collections"
         actions={
           <div className="flex flex-wrap gap-2">
             <Button onClick={handleCreate}>

@@ -246,9 +246,7 @@ const UpholsteryManagement = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Materials & Options"
         title="Upholstery"
-        description="Manage upholstery materials with grades and pricing"
         actions={
           <Button onClick={handleCreate} className="bg-primary-600 hover:bg-primary-500">
             + Add Upholstery

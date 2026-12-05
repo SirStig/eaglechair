@@ -188,9 +188,7 @@ const FamilyEditor = ({ family, onBack, onSave }) => {
   return (
     <AdminPage width={family?.id ? 'wide' : 'default'}>
       <AdminPageHeader
-        eyebrow="Products"
         title={family ? `Edit ${family.name}` : 'New Product Family'}
-        description={family ? 'Update family details and images' : 'Add a new product family'}
         onBack={onBack}
         backDisabled={saving}
         backLabel="Back to Product Families"

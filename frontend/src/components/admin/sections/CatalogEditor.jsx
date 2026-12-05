@@ -92,9 +92,7 @@ const CatalogEditor = ({ catalog, onBack, onSave }) => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Publishing"
         title={catalog ? `Edit: ${catalog.title}` : 'Create Catalog'}
-        description={catalog ? 'Update catalog details and files' : 'Add a new virtual catalog or guide'}
         onBack={onBack}
         backDisabled={saving}
         backLabel="Back to Virtual Catalogs"

@@ -153,7 +153,6 @@ const CatalogBuilder = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Publishing"
         title="Catalog Builder"
         description="Build print-ready catalogs in the Eagle Chair catalog design from live product data."
         actions={<Button onClick={() => setCreating(true)}><FilePlus2 className="w-4 h-4 mr-2" />New catalog</Button>}

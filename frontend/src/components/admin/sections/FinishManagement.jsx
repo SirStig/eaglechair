@@ -241,9 +241,7 @@ const FinishManagement = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Materials & Options"
         title="Finishes"
-        description="Manage wood and metal finishes with colors and pricing"
         actions={
           <Button onClick={handleCreate} className="bg-primary-600 hover:bg-primary-500">
             + Add Finish

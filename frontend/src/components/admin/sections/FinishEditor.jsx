@@ -80,9 +80,7 @@ const FinishEditor = ({ finish, onBack, onSave }) => {
         onBack={onBack}
         backDisabled={saving}
         backLabel="Back to Finishes"
-        eyebrow="Materials & Options"
         title={finish ? `Edit: ${finish.name}` : 'Create Finish'}
-        description={finish ? 'Update finish details and sample' : 'Add a new finish option'}
         view={materialPublicView('finish', finish)}
       />
 

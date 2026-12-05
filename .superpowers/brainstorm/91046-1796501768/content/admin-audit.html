@@ -1,0 +1,217 @@
+<style>
+  .map { display: flex; flex-direction: column; gap: 0.85rem; margin: 0 0 1.5rem; }
+  .grp { display: grid; grid-template-columns: 7.5rem 1fr; gap: 0.5rem 0.75rem; align-items: start; }
+  .grp b { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-secondary); padding-top: 0.35rem; }
+  .pills { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .pill { font-size: 0.75rem; padding: 0.28rem 0.5rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-secondary); }
+  .pill.ok { border-color: #1f7a4d; color: #8fd6b0; background: rgba(31,122,77,0.15); }
+  .pill.go { border-color: #f4a52d; color: #f4a52d; background: rgba(244,165,45,0.1); }
+  .pill.sp { border-color: #6b8caf; color: #b7cbe0; background: rgba(107,140,175,0.12); }
+  .legend { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1rem; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  @media (max-width: 800px) { .pair, .grp { grid-template-columns: 1fr; } }
+  .cap { font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: #8a8a8a; padding: 0.4rem 0.7rem; background: #1a1a1a; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .win { background: #121212; color: #d4d4d4; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 11px; line-height: 1.35; text-align: left; padding: 10px 12px 12px; }
+  .eye { font-size: 8px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #f4a52d; margin-bottom: 3px; }
+  .ttl { font-family: Palatino, Georgia, serif; font-size: 16px; font-weight: 700; color: #f2f2f2; }
+  .desc { color: #8a8a8a; margin-top: 2px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; }
+  .btn { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 8px; font-weight: 650; font-size: 12px; }
+  .btn.sm { height: 22px; padding: 0 8px; font-size: 10px; border-radius: 6px; }
+  .gold { background: #f4a52d; color: #1a1a1a; }
+  .ghost { border: 1px solid #3a3a3a; color: #d4d4d4; }
+  .card { background: #2d2d2d; border: 1px solid #3a3a3a; border-radius: 10px; padding: 8px; margin-top: 8px; }
+  .fats { display: flex; flex-wrap: wrap; gap: 4px; }
+  .fat { padding: 6px 10px; border-radius: 7px; background: #242424; color: #a3a3a3; font-weight: 650; }
+  .fat.on { background: #3a2e12; color: #f4a52d; border: 1px solid #f4a52d; }
+  .strip { display: flex; gap: 2px; border-bottom: 1px solid rgba(255,255,255,0.08); margin: 8px 0; }
+  .stab { padding: 5px 7px 6px; color: #8a8a8a; white-space: nowrap; }
+  .stab.on { color: #f4a52d; box-shadow: inset 0 -2px 0 #f4a52d; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .fields.loose { gap: 10px; }
+  .lb { display: block; color: #a3a3a3; font-size: 10px; margin-bottom: 3px; }
+  .in { height: 22px; line-height: 22px; padding: 0 7px; border-radius: 6px; border: 1px solid #3a3a3a; background: #242424; color: #eee; }
+  .loose .in { height: 28px; line-height: 28px; }
+  .h3 { font-size: 13px; font-weight: 700; margin: 10px 0 6px; padding-bottom: 4px; border-bottom: 1px solid #3a3a3a; }
+  .h3.quiet { font-size: 11px; font-weight: 650; border-bottom: 0; margin: 8px 0 4px; padding: 0; color: #f2f2f2; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  th { text-align: left; color: #8a8a8a; font-weight: 600; font-size: 10px; padding: 4px 6px; }
+  td { padding: 7px 6px; border-top: 1px solid rgba(255,255,255,0.05); }
+  td.tight { padding: 4px 6px; }
+  .cards3 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .mini { background: #2d2d2d; border: 1px solid #3a3a3a; border-radius: 8px; padding: 8px; }
+  .mini b { display: block; margin-bottom: 4px; font-size: 12px; }
+  .dock { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; padding: 6px; border-radius: 8px; background: #1a1a1a; border: 1px solid rgba(255,255,255,0.08); }
+  .note { color: var(--text-secondary); font-size: 0.85rem; margin: 0.35rem 0 0.8rem; }
+  h3.block { margin-top: 1.4rem; }
+</style>
+
+<h2>Whole admin audit</h2>
+<p class="subtitle">Every sidebar screen, marked. Gold needs the quieter scale. Green is already there. Blue keeps its working surface and only tightens the chrome around it.</p>
+
+<div class="legend">
+  <span class="pill ok">Already quiet</span>
+  <span class="pill go">Compact pass</span>
+  <span class="pill sp">Special tool</span>
+</div>
+
+<div class="map">
+  <div class="grp"><b>Overview</b><div class="pills"><span class="pill ok">Dashboard</span><span class="pill ok">Analytics</span></div></div>
+  <div class="grp"><b>Sales</b><div class="pills"><span class="pill go">Quotes</span><span class="pill go">Quote detail</span><span class="pill ok">Inquiries</span><span class="pill go">Companies</span><span class="pill go">Company detail</span><span class="pill go">Pricing tiers</span></div></div>
+  <div class="grp"><b>Products</b><div class="pills"><span class="pill go">Catalog</span><span class="pill go">Product edit</span><span class="pill ok">Register</span><span class="pill go">Categories</span><span class="pill go">Families</span><span class="pill go">Barstools</span><span class="pill sp">Barstool editors</span></div></div>
+  <div class="grp"><b>Materials</b><div class="pills"><span class="pill go">Finishes</span><span class="pill go">Colors</span><span class="pill go">Upholstery</span><span class="pill go">Laminates</span><span class="pill go">Supplier links</span><span class="pill go">Hardware</span></div></div>
+  <div class="grp"><b>Publishing</b><div class="pills"><span class="pill go">Catalog builder</span><span class="pill sp">Builder canvas</span><span class="pill go">Virtual catalogs</span><span class="pill go">Media</span><span class="pill sp">3D studio</span><span class="pill ok">Legal</span></div></div>
+  <div class="grp"><b>System</b><div class="pills"><span class="pill ok">Email templates</span><span class="pill go">Downloads</span><span class="pill go">Site settings</span><span class="pill ok">Admins</span><span class="pill ok">Activity log</span><span class="pill ok">Time machine</span><span class="pill ok">Account</span></div></div>
+</div>
+
+<p class="note">The gold screens are four layouts copied many times. One fix covers each layout. The sidebar is already small, so it stays.</p>
+
+<h3 class="block">1. Product edit. The only oversized tab bar.</h3>
+<p class="note">Ten sections in a card of large buttons, and Save in the header and again in a dock. This screen is unique.</p>
+<div class="pair">
+  <div class="mockup">
+    <div class="mockup-header">Today</div>
+    <div class="mockup-body" style="padding:0">
+      <div class="cap">Today</div>
+      <div class="win">
+        <div class="eye">Products</div>
+        <div class="ttl">Alpine Side Chair</div>
+        <div class="desc">Edit product details, pricing, images and variations</div>
+        <div class="row"><span></span><span><span class="btn ghost">Cancel</span> <span class="btn gold">Save Product</span></span></div>
+        <div class="card"><div class="fats">
+          <span class="fat on">Basic Info</span><span class="fat">Pricing</span><span class="fat">Dimensions</span><span class="fat">Images &amp; Docs</span><span class="fat">Materials</span><span class="fat">Features</span><span class="fat">Variations</span><span class="fat">Certifications</span>
+        </div></div>
+        <div class="fields loose"><div><span class="lb">Product name</span><div class="in">Alpine Side Chair</div></div><div><span class="lb">Model number</span><div class="in">6246</div></div></div>
+        <div class="dock"><span class="btn ghost sm">Cancel</span><span class="btn gold sm">Save product</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="mockup">
+    <div class="mockup-header">Quiet strip</div>
+    <div class="mockup-body" style="padding:0">
+      <div class="cap">Proposed</div>
+      <div class="win">
+        <div class="ttl">Alpine Side Chair</div>
+        <div class="row" style="margin-top:4px"><span class="desc">Back to catalog</span><span class="btn gold sm">Save product</span></div>
+        <div class="strip">
+          <span class="stab on">Basic Info</span><span class="stab">Pricing</span><span class="stab">Dimensions</span><span class="stab">Images</span><span class="stab">Materials</span><span class="stab">Features</span><span class="stab">Variations</span><span class="stab">Certs</span><span class="stab">SEO</span><span class="stab">Activity</span>
+        </div>
+        <div class="fields"><div><span class="lb">Product name</span><div class="in">Alpine Side Chair</div></div><div><span class="lb">Model number</span><div class="in">6246</div></div><div><span class="lb">Suffix</span><div class="in">WB</div></div><div><span class="lb">Family</span><div class="in">Alpine</div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h3 class="block">2. Material and catalog editors. One form, copied ten times.</h3>
+<p class="note">Upholstery, laminate, finish, color, hardware, family, category, virtual catalog, pricing tier, and supplier link. Same tall sections and footer buttons. Upholstery is the longest, with eight sections.</p>
+<div class="pair">
+  <div class="mockup">
+    <div class="mockup-header">Today, upholstery</div>
+    <div class="mockup-body" style="padding:0">
+      <div class="win">
+        <div class="eye">Materials &amp; Options</div>
+        <div class="ttl">Grade A Vinyl</div>
+        <div class="card">
+          <div class="h3">Basic Information</div>
+          <div class="fields loose"><div><span class="lb">Name</span><div class="in">Grade A Vinyl</div></div><div><span class="lb">Grade</span><div class="in">A</div></div></div>
+          <div class="h3">Type &amp; Grade</div>
+          <div class="fields loose"><div><span class="lb">Type</span><div class="in">Vinyl</div></div><div><span class="lb">Texture</span><div class="in">Smooth</div></div></div>
+          <div class="h3">Pattern &amp; Texture</div>
+          <div class="desc">COM, ratings, pricing, and settings continue as more large headings.</div>
+        </div>
+        <div class="row"><span></span><span><span class="btn ghost">Cancel</span> <span class="btn gold">Save</span></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="mockup">
+    <div class="mockup-header">Same editor, quiet</div>
+    <div class="mockup-body" style="padding:0">
+      <div class="win">
+        <div class="row"><div class="ttl">Grade A Vinyl</div><span><span class="btn ghost sm">Cancel</span> <span class="btn gold sm">Save</span></span></div>
+        <div class="h3 quiet">Basic</div>
+        <div class="fields"><div><span class="lb">Name</span><div class="in">Grade A Vinyl</div></div><div><span class="lb">Grade</span><div class="in">A</div></div></div>
+        <div class="h3 quiet">Type</div>
+        <div class="fields"><div><span class="lb">Type</span><div class="in">Vinyl</div></div><div><span class="lb">Texture</span><div class="in">Smooth</div></div></div>
+        <div class="h3 quiet">Pattern</div>
+        <div class="desc">The other sections stay on the page. Headings and fields shrink together.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h3 class="block">3. Lists. Catalog, categories, companies, quotes, and the material tables.</h3>
+<p class="note">Active and Archived are already small. The loose parts are the page button, a card that holds one filter, and tall rows. Pricing tiers is the worst list: an explainer card, a second card for one checkbox, then a table with the tallest cells.</p>
+<div class="pair">
+  <div class="mockup">
+    <div class="mockup-header">Today, product catalog</div>
+    <div class="mockup-body" style="padding:0">
+      <div class="win">
+        <div class="eye">Products</div>
+        <div class="row"><div class="ttl">Product Catalog</div><span class="btn gold">Add Product</span></div>
+        <div class="fats" style="margin-bottom:6px"><span class="fat on">Active 128</span><span class="fat">Archived 14</span></div>
+        <div class="card"><span class="lb">Category</span><div class="in">All categories</div></div>
+        <table><tr><th>Model</th><th>Name</th><th>Family</th></tr>
+          <tr><td>6246</td><td>Alpine Side Chair</td><td>Alpine</td></tr>
+          <tr><td>3100</td><td>Banquet Chair</td><td>Banquet</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="mockup">
+    <div class="mockup-header">Quiet list</div>
+    <div class="mockup-body" style="padding:0">
+      <div class="win">
+        <div class="row"><div class="ttl">Product Catalog</div><span class="btn gold sm">New product</span></div>
+        <div class="strip"><span class="stab on">Active 128</span><span class="stab">Archived 14</span></div>
+        <div class="fields"><div><span class="lb">Category</span><div class="in">All categories</div></div><div><span class="lb">Family</span><div class="in">All families</div></div></div>
+        <table><tr><th>Model</th><th>Name</th><th>Family</th></tr>
+          <tr><td class="tight">6246</td><td class="tight">Alpine Side Chair</td><td class="tight">Alpine</td></tr>
+          <tr><td class="tight">3100</td><td class="tight">Banquet Chair</td><td class="tight">Banquet</td></tr>
+          <tr><td class="tight">5018</td><td class="tight">Barstool</td><td class="tight">Barstools</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h3 class="block">4. Quote detail and company detail. A stack of cards.</h3>
+<p class="note">Quote detail is eight cards. Company detail is nine. Each card has a large heading, and the page header repeats the title in a description. Edit and Save use the tall public-site button.</p>
+<div class="pair">
+  <div class="mockup">
+    <div class="mockup-header">Today, quote</div>
+    <div class="mockup-body" style="padding:0">
+      <div class="win">
+        <div class="eye">Sales</div>
+        <div class="ttl">Q-1048</div>
+        <div class="desc">Quote Details</div>
+        <div class="row"><span></span><span class="btn gold">Edit</span></div>
+        <div class="cards3">
+          <div class="mini"><b>Status &amp; Pricing</b><div class="desc">Open · $4,280</div></div>
+          <div class="mini"><b>Company</b><div class="desc">Northline Hotels</div></div>
+          <div class="mini"><b>Notes</b><div class="desc">Ship to Dallas</div></div>
+          <div class="mini"><b>Line items</b><div class="desc">3 chairs</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="mockup">
+    <div class="mockup-header">Quiet detail</div>
+    <div class="mockup-body" style="padding:0">
+      <div class="win">
+        <div class="row"><div class="ttl">Q-1048</div><span class="btn gold sm">Edit</span></div>
+        <div class="h3 quiet">Status and pricing</div>
+        <div class="desc">Open · $4,280 · Northline Hotels</div>
+        <div class="h3 quiet">Line items</div>
+        <table><tr><th>Item</th><th>Qty</th></tr>
+          <tr><td class="tight">Alpine Side Chair</td><td class="tight">24</td></tr>
+          <tr><td class="tight">Banquet Chair</td><td class="tight">80</td></tr>
+        </table>
+        <div class="h3 quiet">Notes</div>
+        <div class="desc">Ship to Dallas</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h3 class="block">Left as they are</h3>
+<p class="note">Dashboard, analytics, inquiries, the product register, legal documents, email templates, admins, the activity log, time machine, and account security already use the small controls. Catalog builder, the 3D studio, and the barstool stage keep their canvas. Only the header and form chrome around those tools gets the quieter scale. The public site stays as it is.</p>

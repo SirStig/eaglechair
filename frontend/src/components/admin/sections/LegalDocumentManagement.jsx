@@ -210,7 +210,6 @@ const LegalDocumentManagement = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Publishing"
         title="Legal Documents"
         description="Policies, terms and conditions published on the website."
         actions={

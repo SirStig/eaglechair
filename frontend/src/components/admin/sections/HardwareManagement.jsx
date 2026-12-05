@@ -224,9 +224,7 @@ const HardwareManagement = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Materials & Options"
         title="Hardware"
-        description="Manage hardware components and specifications"
         actions={
           <Button onClick={handleCreate} className="bg-primary-600 hover:bg-primary-500">
             <Plus className="w-4 h-4 mr-2" />

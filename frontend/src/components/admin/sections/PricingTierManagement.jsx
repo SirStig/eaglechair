@@ -161,7 +161,6 @@ const PricingTierManagement = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Sales"
         title="Pricing Tiers"
         description="Create and manage reusable pricing tiers that can be assigned to companies"
         actions={
@@ -175,34 +174,15 @@ const PricingTierManagement = () => {
         }
       />
 
-      {/* Info Card */}
-      <Card className="bg-dark-800 border-dark-700">
-        <div className="flex items-start gap-3">
-          <DollarSign className="w-5 h-5 text-primary-400 mt-0.5" />
-          <div>
-            <h3 className="font-semibold text-dark-50 mb-1">About Pricing Tiers</h3>
-            <p className="text-sm text-dark-300">
-              Pricing tiers allow you to apply percentage adjustments to product prices for specific companies. 
-              Companies without a tier see default pricing (MSRP). Tiers can apply to all products or specific categories.
-            </p>
-          </div>
-        </div>
-      </Card>
-
-      {/* Filters */}
-      <Card className="bg-dark-800 border-dark-700">
-        <div className="flex gap-4 items-center">
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={includeInactive}
-              onChange={(e) => setIncludeInactive(e.target.checked)}
-              className="w-4 h-4 rounded border-dark-600 bg-dark-700 text-primary-500"
-            />
-            <span className="text-sm text-dark-200">Include inactive tiers</span>
-          </label>
-        </div>
-      </Card>
+      <label className="flex items-center gap-2 cursor-pointer text-sm text-dark-200">
+        <input
+          type="checkbox"
+          checked={includeInactive}
+          onChange={(e) => setIncludeInactive(e.target.checked)}
+          className="w-4 h-4 rounded border-dark-600 bg-dark-700 text-primary-500"
+        />
+        Include inactive tiers
+      </label>
 
       {/* Tiers Table */}
       {loading ? (
@@ -212,8 +192,8 @@ const PricingTierManagement = () => {
         </Card>
       ) : tiers.length === 0 ? (
         <Card className="bg-dark-800 border-dark-700 p-12 text-center">
-          <DollarSign className="w-16 h-16 text-dark-400 mx-auto mb-4" />
-          <h3 className="text-xl font-semibold text-dark-50 mb-2">No Pricing Tiers</h3>
+          <DollarSign className="w-8 h-8 text-dark-400 mx-auto mb-3" />
+          <h3 className="text-base font-semibold text-dark-50 mb-1">No pricing tiers</h3>
           <p className="text-dark-300 mb-6">
             Create your first pricing tier to start customizing company pricing
           </p>

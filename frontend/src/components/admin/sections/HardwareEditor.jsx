@@ -75,9 +75,7 @@ const HardwareEditor = ({ hardware, onBack, onSave }) => {
         onBack={onBack}
         backDisabled={saving}
         backLabel="Back to Hardware"
-        eyebrow="Materials & Options"
         title={hardware ? `Edit: ${hardware.name}` : 'Create Hardware'}
-        description={hardware ? 'Update hardware details and images' : 'Add a new hardware component'}
         view={materialPublicView('hardware', hardware)}
       />
 

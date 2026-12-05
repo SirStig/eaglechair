@@ -281,9 +281,7 @@ const ProductCatalog = ({ onEdit }) => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Products"
         title="Product Catalog"
-        description="Manage all products, variations, and inventory"
         actions={
           <Button
             onClick={() => onEdit({ _isNew: true })}

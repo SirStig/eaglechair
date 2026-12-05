@@ -308,7 +308,7 @@ function VariationCard({
  * Variations tab of the product editor: a jump list + filter for products
  * with many variations, and one collapsible card per variation whose header
  * summarises it (SKU, materials, availability, overrides). Adding variations,
- * expand/collapse all and batch edits live in the editor's floating dock.
+ * expand/collapse all sit above this section. Batch edits use the selection bar.
  */
 export default function ProductVariationsTab({
   variations,
@@ -341,7 +341,7 @@ export default function ProductVariationsTab({
         <Layers className="mx-auto mb-4 h-12 w-12 text-dark-400" />
         <p className="text-dark-200">No variations yet</p>
         <p className="mt-2 text-sm text-dark-400">
-          Use <strong>Add variation</strong> in the bar below for each finish, upholstery or color combination.
+          Use <strong>Add variation</strong> for each finish, upholstery, or color combination.
         </p>
       </div>
     );

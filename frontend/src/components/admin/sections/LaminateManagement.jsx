@@ -229,9 +229,7 @@ const LaminateManagement = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Materials & Options"
         title="Laminates"
-        description="Manage laminate brands and patterns"
         actions={
           <Button onClick={handleCreate} className="bg-primary-600 hover:bg-primary-500">
             <Plus className="w-4 h-4 mr-2" />

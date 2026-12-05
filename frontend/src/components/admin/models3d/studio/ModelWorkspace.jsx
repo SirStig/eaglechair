@@ -359,7 +359,7 @@ export default function ModelWorkspace({ models, setModels, refreshModels, libra
       {/* Right: inspector */}
       <aside className="flex min-h-0 flex-col border-white/[0.06] bg-dark-900 lg:border-l">
         <div className="flex items-center gap-2 border-b border-white/[0.06] px-3 py-2">
-          <Segmented value={tab} onChange={setTab} options={TABS} size="md" className="w-full [&>button]:flex-1 [&>button]:justify-center" />
+          <Segmented value={tab} onChange={setTab} options={TABS} size="sm" className="w-full [&>button]:flex-1 [&>button]:justify-center" />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto pb-20">
           {!model ? (

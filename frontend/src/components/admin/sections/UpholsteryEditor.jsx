@@ -88,9 +88,7 @@ const UpholsteryEditor = ({ upholstery, onBack, onSave }) => {
         onBack={onBack}
         backDisabled={saving}
         backLabel="Back to Upholstery"
-        eyebrow="Materials & Options"
         title={upholstery ? `Edit: ${upholstery.name}` : 'Create Upholstery'}
-        description={upholstery ? 'Update upholstery details and swatch' : 'Add a new upholstery option'}
         view={materialPublicView('upholstery', upholstery)}
       />
 

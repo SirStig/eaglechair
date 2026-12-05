@@ -122,13 +122,9 @@ const CategoryEditor = ({ category, categories, parentCategory, isSubcategory, o
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Products"
         title={subcategoryMode
           ? (category ? `Edit ${String(category.name ?? '')}` : `New Subcategory${parentCategory ? ` under ${String(parentCategory.name ?? '')}` : ''}`)
           : (category ? `Edit ${String(category.name ?? '')}` : 'New Category')}
-        description={subcategoryMode
-          ? (category ? 'Update subcategory details' : 'Add a new subcategory under this category')
-          : (category ? 'Update category details and images' : 'Add a new product category')}
         onBack={onBack}
         backDisabled={saving}
         backLabel="Back to Categories"

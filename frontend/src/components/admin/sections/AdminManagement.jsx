@@ -481,7 +481,6 @@ const AdminManagement = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="System"
         title="Admins"
         icon={UserCog}
         description="Who can sign in to the admin panel and what each person can do. Changes here ask you to confirm it's you."

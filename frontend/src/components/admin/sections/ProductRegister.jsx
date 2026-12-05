@@ -271,7 +271,6 @@ const ProductRegister = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Products"
         title="Product Register"
         description={
           <>

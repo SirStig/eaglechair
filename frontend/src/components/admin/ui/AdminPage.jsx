@@ -21,8 +21,9 @@ export function AdminPage({ children, className, width = 'wide' }) {
 }
 
 /**
- * Section header: small gold eyebrow, serif title (matches the public site's
- * headings), optional description and a right-aligned action slot.
+ * Section header: serif title, optional description, and a right-aligned
+ * action slot. Pass eyebrow only when it adds a fact the title does not,
+ * such as the date on the dashboard.
  */
 export function AdminPageHeader({ eyebrow, title, description, actions, view, icon: Icon, onBack, backLabel = 'Back', backDisabled = false, className }) {
   return (

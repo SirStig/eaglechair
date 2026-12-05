@@ -347,7 +347,6 @@ const ActivityLog = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="System"
         title="Activity Log"
         icon={History}
         description="Every change made in the admin panel: who, what and when. Refused attempts and sign-ins are recorded too."

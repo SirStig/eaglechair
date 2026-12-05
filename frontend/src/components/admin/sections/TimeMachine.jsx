@@ -219,7 +219,6 @@ function RecordView({ table, rowKey, reloadKey, onBack, onRewind }) {
   return (
     <>
       <AdminPageHeader
-        eyebrow="Time Machine"
         title={title}
         icon={History}
         onBack={onBack}
@@ -417,7 +416,6 @@ const TimeMachine = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="System"
         title="Time Machine"
         icon={RotateCcw}
         description={

@@ -183,6 +183,53 @@
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset, 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
+/* Quiet scale for the admin console. Unlayered so it wins over the public-site
+   Button, input, card, and table utilities without changing the storefront. */
+.admin-theme .min-h-\[44px\] {
+  min-height: 2rem;
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.admin-theme .sm\:min-h-\[40px\] {
+  min-height: 2rem;
+}
+.admin-theme .min-h-\[44px\] svg {
+  width: 1rem;
+  height: 1rem;
+}
+.admin-theme input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+.admin-theme select,
+.admin-theme textarea {
+  padding-top: 0.375rem;
+  padding-bottom: 0.375rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.admin-theme th,
+.admin-theme td {
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+}
+.admin-theme h3.text-lg {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+.admin-theme .gap-6 {
+  gap: 1rem;
+}
+.admin-theme .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1rem;
+}
+.admin-theme .ec-card.sm\:p-6:not(:has(table.admin-stack)) {
+  padding: 1rem;
+}
+.admin-theme .min-h-\[40px\] {
+  min-height: 2rem;
+}
+
 /* Admin list tables on phones: each row becomes a card of label/value lines.
    Labels come from the column headers (useStackedTables sets data-label). */
 @media (max-width: 639px) {

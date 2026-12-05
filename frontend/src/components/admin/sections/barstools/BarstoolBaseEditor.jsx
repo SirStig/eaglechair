@@ -86,7 +86,6 @@ const BarstoolBaseEditor = ({ base, tops, onBack, onSave }) => {
         onBack={onBack}
         backDisabled={saving}
         backLabel="Back to Barstools"
-        eyebrow="Products · Barstools"
         title={base ? `Edit base: ${base.name}` : 'Add base'}
         description="A base is created once. Every barstool offers it unless that barstool has its own base list."
       />

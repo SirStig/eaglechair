@@ -372,7 +372,6 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
     return (
       <AdminPage>
         <AdminPageHeader
-          eyebrow="Sales"
           title="Quote"
           onBack={onBack}
           backLabel="Back to Quotes"
@@ -390,9 +389,7 @@ const AdminQuoteDetailView = ({ quoteId, onBack, onUpdated }) => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Sales"
         title={`Quote #${quote?.quote_number}`}
-        description="Quote Details"
         onBack={onBack}
         backLabel="Back to Quotes"
         actions={!isEditing ? (

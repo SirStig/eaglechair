@@ -82,9 +82,7 @@ const LaminateEditor = ({ laminate, onBack, onSave }) => {
         onBack={onBack}
         backDisabled={saving}
         backLabel="Back to Laminates"
-        eyebrow="Materials & Options"
         title={laminate ? `Edit: ${laminate.brand} - ${laminate.pattern_name}` : 'Create Laminate'}
-        description={laminate ? 'Update laminate details and images' : 'Add a new laminate option'}
         view={materialPublicView('laminate', laminate)}
       />
 

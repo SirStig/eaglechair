@@ -24,7 +24,6 @@ const AdminDownloads = () => {
   return (
     <AdminPage width="default">
       <AdminPageHeader
-        eyebrow="System"
         title="Downloads"
         description="EagleChair software and utilities."
       />

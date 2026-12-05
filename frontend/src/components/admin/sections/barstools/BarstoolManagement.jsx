@@ -315,7 +315,6 @@ const BarstoolManagement = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Products"
         title="Barstools"
         description="Barstool products whose base customers can change, and the shared bases they pick from."
         actions={

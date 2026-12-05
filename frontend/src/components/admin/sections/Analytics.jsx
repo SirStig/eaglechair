@@ -272,7 +272,6 @@ const Analytics = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Overview"
         title="Analytics"
         description="Who's visiting the site, what they look at and download, and how they get to a quote request."
         actions={

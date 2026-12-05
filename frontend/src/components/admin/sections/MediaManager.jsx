@@ -341,7 +341,6 @@ export default function MediaManager() {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Publishing"
         title="Media Library"
         icon={Images}
         description="Every uploaded image and document, where it’s used, and its version history. Replace or edit a file and everything using it updates."
@@ -398,7 +397,7 @@ export default function MediaManager() {
                 setQuery('');
                 setParams({ ...LIST_KEYS, type: t.id === 'image' ? null : t.id, file: null }, { push: true });
               }}
-              className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors ${kind === t.id ? 'bg-dark-600 text-dark-50' : 'text-dark-300 hover:text-dark-100'}`}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${kind === t.id ? 'bg-dark-600 text-dark-50' : 'text-dark-300 hover:text-dark-100'}`}
             >
               <t.icon className="h-4 w-4" /> {t.label}
             </button>

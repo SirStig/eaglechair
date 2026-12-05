@@ -122,9 +122,7 @@ const PricingTierEditor = ({ tier, onBack, onSave }) => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Sales"
         title={tier ? `Edit: ${tier.pricing_tier_name}` : 'Create Pricing Tier'}
-        description={tier ? 'Update pricing tier details' : 'Create a new reusable pricing tier'}
         onBack={onBack}
         backDisabled={saving}
         backLabel="Back to Pricing Tiers"

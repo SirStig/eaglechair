@@ -70,7 +70,6 @@ const SupplierLinkEditor = ({ source, onBack, onSave }) => {
         onBack={onBack}
         backDisabled={busy}
         backLabel="Back to Supplier Links"
-        eyebrow="Materials & Options"
         title={source ? `Edit: ${source.name}` : 'Add Supplier Link'}
         description="A supplier catalog customers can pick from; we order the material on request."
       />

@@ -329,7 +329,6 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
     return (
       <AdminPage>
         <AdminPageHeader
-          eyebrow="Sales"
           title="Company"
           onBack={onBack}
           backLabel="Back to Companies"
@@ -347,9 +346,7 @@ const AdminCompanyDetailView = ({ companyId, onBack, onUpdated }) => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Sales"
         title={company?.company_name || 'Company'}
-        description="Company Details"
         onBack={onBack}
         backLabel="Back to Companies"
         actions={!isEditing ? (

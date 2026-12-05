@@ -205,9 +205,7 @@ const CompanyManagement = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="Sales"
         title="Companies"
-        description="Manage customer accounts and send invitations"
         actions={
           <Button onClick={handleOpenInviteModal}>
             Invite Company

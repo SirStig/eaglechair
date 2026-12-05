@@ -264,7 +264,6 @@ const EmailTemplateManagement = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        eyebrow="System"
         title="Email Templates"
         description="Subjects and content of the emails the system sends."
         actions={
