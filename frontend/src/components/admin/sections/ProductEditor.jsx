@@ -27,6 +27,7 @@ import { Link } from 'react-router-dom';
 import { barstoolAdminService } from '../../../services/barstoolService';
 import { baseCustomizerSource } from './barstools/barstoolAdmin';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
+import { productPublicView } from '../ui/viewOnSite';
 import ImagePickerField from '../media/ImagePickerField';
 import ImageListField from '../media/ImageListField';
 import DocumentPickerField from '../media/DocumentPickerField';
@@ -2021,6 +2022,7 @@ const ProductEditor = ({ product, onBack }) => {
         onBack={onBack}
         backDisabled={saving}
         backLabel="Back to Product Catalog"
+        view={productPublicView(product, categories)}
         actions={
           <>
             {!product?._isNew && product?.id && (barstoolEnabled ?? Boolean(baseSource)) && (

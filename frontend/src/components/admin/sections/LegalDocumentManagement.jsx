@@ -9,6 +9,7 @@ import { useUrlState } from '../../../hooks/useUrlState';
 import TableSortHead, { compareValues } from '../TableSortHead';
 import { LEGAL_DOCUMENT_TYPES, legalDocumentTypeLabel } from '../legalDocumentTypes';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
+import { legalPublicView } from '../ui/viewOnSite';
 import useBulkSelection from '../../../hooks/useBulkSelection';
 import BulkActionBar from '../bulk/BulkActionBar';
 import { ACTIVE_ACTIONS, retiredBy } from '../bulk/bulkActions';
@@ -16,18 +17,6 @@ import { SelectAllCheckbox, SelectCell } from '../bulk/SelectCheckbox';
 import { openOnRowClick } from '../bulk/rowClick';
 import DeleteGate from '../DeleteGate';
 import { apiErrorText } from '../formFeedback';
-
-// Types with their own public page; every other published document is a
-// section of /general-information. Keep in sync with TermsOfServicePage /
-// PrivacyPolicyPage.
-const PUBLIC_PATHS = {
-  privacy_policy: '/privacy',
-  conditions_of_sale: '/terms',
-};
-
-const publicPathFor = (doc) =>
-  PUBLIC_PATHS[doc.documentType] ||
-  (doc.slug ? `/general-information#${encodeURIComponent(doc.slug)}` : null);
 
 const formatDate = (iso) => {
   if (!iso) return '—';
@@ -311,7 +300,7 @@ const LegalDocumentManagement = () => {
                   </tr>
                 ) : (
                   visibleDocuments.map((doc) => {
-                    const publicPath = publicPathFor(doc);
+                    const publicView = legalPublicView(doc);
                     return (
                       <tr
                         key={doc.id}
@@ -359,14 +348,14 @@ const LegalDocumentManagement = () => {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1">
-                            {publicPath && doc.isActive && (
+                            {publicView && (
                               <a
-                                href={publicPath}
+                                href={publicView.href}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="rounded-md p-2 text-dark-100 transition-colors hover:bg-dark-700 hover:text-dark-50"
-                                title="View on site"
-                                aria-label={`View ${doc.title} on site`}
+                                title={publicView.label}
+                                aria-label={`${publicView.label}: ${doc.title}`}
                               >
                                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                               </a>
@@ -417,6 +406,7 @@ const LegalDocumentManagement = () => {
           elementType="legal-document"
           elementId={editing.id ?? 'new'}
           fieldSchemaOverrides={fieldSchemaFor(editing)}
+          view={legalPublicView(editing)}
         />
       )}
 

@@ -3,6 +3,7 @@ import Card from '../../ui/Card';
 import Button from '../../ui/Button';
 import apiClient from '../../../config/apiClient';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
+import { materialPublicView } from '../ui/viewOnSite';
 import ImagePickerField from '../media/ImagePickerField';
 import { FieldError, useFormFeedback } from '../formFeedback.jsx';
 import { requiredErrors } from '../formFeedback';
@@ -77,6 +78,7 @@ const HardwareEditor = ({ hardware, onBack, onSave }) => {
         eyebrow="Materials & Options"
         title={hardware ? `Edit: ${hardware.name}` : 'Create Hardware'}
         description={hardware ? 'Update hardware details and images' : 'Add a new hardware component'}
+        view={materialPublicView('hardware', hardware)}
       />
 
       {/* Form */}

@@ -1,5 +1,6 @@
 import { clsx } from 'clsx';
 import { ArrowLeft } from 'lucide-react';
+import ViewOnSiteLink from './ViewOnSiteLink';
 
 /**
  * Page frame for an admin section: consistent gutters and max width so every
@@ -23,7 +24,7 @@ export function AdminPage({ children, className, width = 'wide' }) {
  * Section header: small gold eyebrow, serif title (matches the public site's
  * headings), optional description and a right-aligned action slot.
  */
-export function AdminPageHeader({ eyebrow, title, description, actions, icon: Icon, onBack, backLabel = 'Back', backDisabled = false, className }) {
+export function AdminPageHeader({ eyebrow, title, description, actions, view, icon: Icon, onBack, backLabel = 'Back', backDisabled = false, className }) {
   return (
     <header
       className={clsx(
@@ -54,7 +55,12 @@ export function AdminPageHeader({ eyebrow, title, description, actions, icon: Ic
         </h1>
         {description && <p className="mt-1.5 max-w-2xl text-sm text-dark-100">{description}</p>}
       </div>
-      {actions && <div className="flex flex-shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      {(view?.href || actions) && (
+        <div className="flex flex-shrink-0 flex-wrap items-center gap-2">
+          <ViewOnSiteLink href={view?.href} label={view?.label} />
+          {actions}
+        </div>
+      )}
     </header>
   );
 }

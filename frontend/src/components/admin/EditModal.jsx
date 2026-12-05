@@ -9,6 +9,7 @@ import DiscardChangesDialog from './DiscardChangesDialog';
 import { isSafeUrl, URL_POLICY_MESSAGE } from '../../utils/safeUrl';
 import { LEGAL_DOCUMENT_TYPES } from './legalDocumentTypes';
 import { apiErrorText, fieldErrorsFromApi, focusFirstInvalid } from './formFeedback';
+import ViewOnSiteLink from './ui/ViewOnSiteLink';
 
 const CONTEXT = 'EditModal';
 
@@ -150,7 +151,7 @@ const FieldShell = ({ def = {}, fieldError, value, inputId, label, children }) =
  * Generic modal for editing content
  * Handles text, textarea, images, links, numbers and complex objects
  */
-const EditModal = ({ isOpen, onClose, onSave, elementData, elementType, elementId, fieldSchema, fieldSchemaOverrides }) => {
+const EditModal = ({ isOpen, onClose, onSave, elementData, elementType, elementId, fieldSchema, fieldSchemaOverrides, view }) => {
   const [formData, setFormData] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -389,7 +390,7 @@ const EditModal = ({ isOpen, onClose, onSave, elementData, elementType, elementI
       logger.error(CONTEXT, `Error saving content for ${elementType}:`, err);
       const text = apiErrorText(err, 'Failed to save changes');
       const mapped = fieldErrorsFromApi(err, fieldKeys);
-      setFieldErrors((prev) => ({ ...mapped }));
+      setFieldErrors(mapped);
       setError(text);
       requestAnimationFrame(() => focusFirstInvalid(dialogRef.current));
     } finally {
@@ -711,17 +712,20 @@ const EditModal = ({ isOpen, onClose, onSave, elementData, elementType, elementI
                 {title}
               </h2>
             </div>
-            <button
-              type="button"
-              onClick={requestClose}
-              disabled={busy}
-              aria-label="Close"
-              className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg text-dark-200 transition-colors hover:bg-dark-700 hover:text-dark-50 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
+            <div className="flex flex-shrink-0 items-center gap-1">
+              <ViewOnSiteLink href={view?.href} label={view?.label} />
+              <button
+                type="button"
+                onClick={requestClose}
+                disabled={busy}
+                aria-label="Close"
+                className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg text-dark-200 transition-colors hover:bg-dark-700 hover:text-dark-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
           </div>
 
           {/* Content */}

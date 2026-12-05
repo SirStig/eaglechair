@@ -6,6 +6,7 @@ import Button from '../../../ui/Button';
 import ImagePickerField from '../../media/ImagePickerField';
 import BarstoolStage from '../../../barstools/BarstoolStage';
 import { AdminPage, AdminPageHeader } from '../../ui/AdminPage';
+import { barstoolPublicView } from '../../ui/viewOnSite';
 import { useToast } from '../../../../contexts/ToastContext';
 import { apiErrorText } from '../../formFeedback';
 import { resolveImageUrl } from '../../../../utils/apiHelpers';
@@ -28,7 +29,7 @@ const Thumb = ({ base }) => {
  * top photo, cutout and placement, every base or a chosen list (in order),
  * the default base, and a live preview with the joint guide.
  */
-const BarstoolTopEditor = ({ row, bases, onBack, onSave }) => {
+const BarstoolTopEditor = ({ row, bases, publicEnabled, onBack, onSave }) => {
   const toast = useToast();
   const product = row.product;
   const [form, setForm] = useState({
@@ -132,6 +133,7 @@ const BarstoolTopEditor = ({ row, bases, onBack, onSave }) => {
         eyebrow="Products · Barstools"
         title={product?.name || 'Barstool'}
         description={`Model ${product?.model_number || '—'}. Which bases customers can pick for this stool, and the top-only images used on the customize page. The product's catalog photos are not changed.`}
+        view={barstoolPublicView(row, publicEnabled)}
         actions={
           product && (
             <Link

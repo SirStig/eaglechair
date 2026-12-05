@@ -274,6 +274,7 @@ const BarstoolManagement = () => {
         key={editing.product_id}
         row={editing}
         bases={bases}
+        publicEnabled={publicEnabled}
         onBack={() => setProductId(null)}
         onSave={() => {
           toast.success('Barstool saved');

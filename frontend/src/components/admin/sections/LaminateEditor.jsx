@@ -3,6 +3,7 @@ import Card from '../../ui/Card';
 import Button from '../../ui/Button';
 import apiClient from '../../../config/apiClient';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
+import { materialPublicView } from '../ui/viewOnSite';
 import ImagePickerField from '../media/ImagePickerField';
 import { FieldError, useFormFeedback } from '../formFeedback.jsx';
 import { requiredErrors } from '../formFeedback';
@@ -84,6 +85,7 @@ const LaminateEditor = ({ laminate, onBack, onSave }) => {
         eyebrow="Materials & Options"
         title={laminate ? `Edit: ${laminate.brand} - ${laminate.pattern_name}` : 'Create Laminate'}
         description={laminate ? 'Update laminate details and images' : 'Add a new laminate option'}
+        view={materialPublicView('laminate', laminate)}
       />
 
       {/* Form */}

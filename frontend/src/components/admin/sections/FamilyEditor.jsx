@@ -6,6 +6,7 @@ import apiClient from '../../../config/apiClient';
 import { resolveImageUrl } from '../../../utils/apiHelpers';
 import { slugify } from '../../../utils/slugify';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
+import { familyPublicView } from '../ui/viewOnSite';
 import ResponsiveImage from '../../ui/ResponsiveImage';
 import ImagePickerField from '../media/ImagePickerField';
 import DocumentPickerField from '../media/DocumentPickerField';
@@ -193,6 +194,7 @@ const FamilyEditor = ({ family, onBack, onSave }) => {
         onBack={onBack}
         backDisabled={saving}
         backLabel="Back to Product Families"
+        view={familyPublicView(family)}
       />
 
       <div className={family?.id ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]' : undefined}>

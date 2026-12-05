@@ -4,6 +4,7 @@ import Button from '../../ui/Button';
 import apiClient from '../../../config/apiClient';
 import { slugify } from '../../../utils/slugify';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
+import { categoryPublicView } from '../ui/viewOnSite';
 import ImagePickerField from '../media/ImagePickerField';
 import { SPEC_PROFILES } from '../../../utils/specSymbols';
 import { FieldError, useFormFeedback } from '../formFeedback.jsx';
@@ -131,6 +132,11 @@ const CategoryEditor = ({ category, categories, parentCategory, isSubcategory, o
         onBack={onBack}
         backDisabled={saving}
         backLabel="Back to Categories"
+        view={categoryPublicView({
+          category,
+          parent: parentCategory,
+          isSubcategory: subcategoryMode,
+        })}
       />
 
       {/* Form */}

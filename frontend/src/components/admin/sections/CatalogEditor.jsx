@@ -6,6 +6,7 @@ import ImagePickerField from '../media/ImagePickerField';
 import DocumentPickerField from '../media/DocumentPickerField';
 import { CATALOG_TYPE_OPTIONS } from '../../../utils/catalogTypes';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
+import { catalogPublicView } from '../ui/viewOnSite';
 import { FieldError, useFormFeedback } from '../formFeedback.jsx';
 import { requiredErrors } from '../formFeedback';
 
@@ -97,6 +98,7 @@ const CatalogEditor = ({ catalog, onBack, onSave }) => {
         onBack={onBack}
         backDisabled={saving}
         backLabel="Back to Virtual Catalogs"
+        view={catalogPublicView(catalog)}
       />
 
       {/* Form */}
