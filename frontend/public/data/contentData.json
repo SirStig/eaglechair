@@ -13,7 +13,21 @@
   "warranties": [],
   "faqs": [],
   "faqCategories": [],
-  "categories": [],
+  "categories": [
+    {
+      "id": 6,
+      "name": "Chevron Probe",
+      "slug": "zz-chevron-probe-cat",
+      "description": null,
+      "parentId": null,
+      "displayOrder": 0,
+      "isActive": true,
+      "iconUrl": null,
+      "bannerImageUrl": null,
+      "specProfile": null,
+      "subcategories": []
+    }
+  ],
   "catalogs": [],
   "finishes": [
     {
@@ -432,7 +446,7 @@
   "contactLocations": [],
   "companyInfo": [],
   "_metadata": {
-    "lastUpdated": "2026-10-12T21:46:29.507225",
+    "lastUpdated": "2026-12-05T20:12:40.297150",
     "version": "1.0.0",
     "generatedBy": "StaticContentExporter"
   }

@@ -102,6 +102,69 @@ def _chair_in_subcategory(subcategory_id: int):
     )
 
 
+def _chair_in_family(family_id: int):
+    """Match products in a family as primary, secondary, or via a variation."""
+    return or_(
+        Chair.family_id == family_id,
+        Chair.id.in_(
+            select(chair_secondary_families.c.chair_id).where(
+                chair_secondary_families.c.family_id == family_id
+            )
+        ),
+        Chair.id.in_(
+            select(ProductVariation.product_id)
+            .select_from(variation_families)
+            .join(
+                ProductVariation,
+                variation_families.c.variation_id == ProductVariation.id,
+            )
+            .where(variation_families.c.family_id == family_id)
+        ),
+    )
+
+
+async def _assigned_ids(
+    db: AsyncSession,
+    link_column,
+    chair_column,
+    chair_id: int,
+    primary: Optional[int],
+) -> List[int]:
+    """Primary id plus extra ids from a chair link table, primary first."""
+    ids: List[int] = []
+    if primary:
+        ids.append(int(primary))
+    extra = (
+        await db.execute(select(link_column).where(chair_column == chair_id))
+    ).scalars().all()
+    for value in extra:
+        if value and value not in ids:
+            ids.append(int(value))
+    return ids
+
+
+async def _closest_category_ids(db: AsyncSession, category_ids: List[int]) -> List[int]:
+    """
+    Tightest category grouping already on the product.
+
+    A nested category is the catalog's other subcategory grouping (shown as a
+    child of its parent, same as a product subcategory). When the product is
+    filed under one, stay in those nested categories instead of the parent.
+    """
+    if not category_ids:
+        return []
+    rows = (
+        await db.execute(
+            select(Category.id, Category.parent_id).where(Category.id.in_(category_ids))
+        )
+    ).all()
+    parent_by_id = {row.id: row.parent_id for row in rows}
+    nested = [cid for cid in category_ids if parent_by_id.get(cid) is not None]
+    if nested:
+        return nested
+    return [cid for cid in category_ids if cid in parent_by_id]
+
+
 def category_child_from_category(category: Category, product_count: int = 0) -> Dict[str, Any]:
     """Serialize a nested category as a child of its parent category."""
     return {
@@ -162,35 +225,31 @@ def _has_displayable_image_rank():
     )
 
 
-# The recommended catalog order starts at the 6000-series chairs instead of
-# the low numbers, which are tables. It runs 6000 and up, then 1000-5999,
-# then the sub-1000 tables, then lettered models such as the T- bases.
-RECOMMENDED_START_MODEL = 6000
-_TABLE_MODEL_CEILING = 1000
 _LEADING_NUMBER = re.compile(r"\s*(\d+)(.*)")
 
 
-def model_number_sort_key(model_number: Optional[str], start: Optional[int] = None):
-    """Natural sort key for a model number ("6020A" sorts as 6020, then "A").
-
-    With ``start``, numbers from ``start`` up come first; see
-    RECOMMENDED_START_MODEL.
-    """
+def model_number_sort_key(model_number: Optional[str]):
+    """Natural sort key for a model number ("6020A" sorts as 6020, then "A")."""
     text = (model_number or "").strip()
     match = _LEADING_NUMBER.match(text)
     if not match:
         return (3, 0, text.upper())
     number, rest = int(match.group(1)), match.group(2).upper()
-    if start is None or number >= start:
-        group = 0
-    elif number >= _TABLE_MODEL_CEILING:
-        group = 1
-    else:
-        group = 2
-    return (group, number, rest)
+    return (0, number, rest)
 
 
-async def _model_number_rank(db: AsyncSession, query, start: Optional[int]):
+def _id_rank(rows):
+    """CASE rank so a Python sort is the same on MySQL, PostgreSQL and SQLite."""
+    if not rows:
+        return Chair.id
+    return case(
+        {row.id: rank for rank, row in enumerate(rows)},
+        value=Chair.id,
+        else_=len(rows),
+    )
+
+
+async def _model_number_rank(db: AsyncSession, query):
     """SQL rank putting the query's products in model number order.
 
     Model numbers mix digits and letters, which SQL can't sort naturally
@@ -199,14 +258,129 @@ async def _model_number_rank(db: AsyncSession, query, start: Optional[int]):
     """
     sub = query.order_by(None).subquery()
     rows = (await db.execute(select(sub.c.id, sub.c.model_number))).all()
-    rows.sort(key=lambda row: (model_number_sort_key(row.model_number, start), row.id))
-    if not rows:
-        return Chair.id
-    return case(
-        {row.id: rank for rank, row in enumerate(rows)},
-        value=Chair.id,
-        else_=len(rows),
-    )
+    rows.sort(key=lambda row: (model_number_sort_key(row.model_number), row.id))
+    return _id_rank(rows)
+
+
+async def _category_order_rows(db: AsyncSession, category_ids):
+    """Categories used for Recommended order, including parent categories."""
+    found = {}
+    pending = {category_id for category_id in category_ids if category_id}
+    seen = set()
+    while pending:
+        pending -= seen
+        if not pending:
+            break
+        seen |= set(pending)
+        loaded = (
+            await db.execute(
+                select(
+                    Category.id,
+                    Category.parent_id,
+                    Category.display_order,
+                    Category.name,
+                ).where(Category.id.in_(pending))
+            )
+        ).all()
+        pending = set()
+        for row in loaded:
+            found[row.id] = row
+            if row.parent_id and row.parent_id not in found and row.parent_id not in seen:
+                pending.add(row.parent_id)
+    return found
+
+
+def _top_level_category(categories, category_id):
+    """Walk parent_id to the category the admin lists as a primary category."""
+    row = categories.get(category_id)
+    guard = set()
+    while row and row.parent_id and row.parent_id not in guard:
+        guard.add(row.id)
+        parent = categories.get(row.parent_id)
+        if parent is None:
+            break
+        row = parent
+    return row
+
+
+async def _recommended_catalog_rank(db: AsyncSession, query):
+    """SQL rank for the catalog's Recommended sort.
+
+    Parent categories stay together in their display_order, then name.
+    Inside a parent, subcategories stay together in their display_order,
+    then name. A product subcategory is that group. When the product has
+    no product subcategory but its category is nested, the nested category
+    is the group. Products with a parent category and no subcategory stay
+    in that parent, after its groups — they are not collected into one
+    bucket with other categories. Products with no category stay last.
+    Inside a group, products use display_order then name. Model number
+    is not part of the key.
+    """
+    sub = query.order_by(None).subquery()
+    rows = (
+        await db.execute(
+            select(
+                sub.c.id,
+                sub.c.category_id,
+                sub.c.subcategory_id,
+                sub.c.display_order,
+                sub.c.name,
+            )
+        )
+    ).all()
+    categories = await _category_order_rows(db, {row.category_id for row in rows})
+    sub_ids = {row.subcategory_id for row in rows if row.subcategory_id}
+    sub_key = {}
+    if sub_ids:
+        sub_rows = (
+            await db.execute(
+                select(
+                    ProductSubcategory.id,
+                    ProductSubcategory.display_order,
+                    ProductSubcategory.name,
+                ).where(ProductSubcategory.id.in_(sub_ids))
+            )
+        ).all()
+        sub_key = {
+            row.id: (row.display_order or 0, row.name or "", row.id) for row in sub_rows
+        }
+
+    def sort_key(row):
+        parent = _top_level_category(categories, row.category_id)
+        if parent is None:
+            # No category at all: after every categorized product.
+            return (
+                1,
+                (0, "", 0),
+                0,
+                (0, "", 0),
+                row.display_order or 0,
+                row.name or "",
+                row.id,
+            )
+        parent_key = (parent.display_order or 0, parent.name or "", parent.id)
+        assigned = categories.get(row.category_id)
+        group = sub_key.get(row.subcategory_id) if row.subcategory_id else None
+        if group is not None:
+            grouped = 0
+        elif assigned is not None and assigned.parent_id:
+            grouped = 0
+            group = (assigned.display_order or 0, assigned.name or "", assigned.id)
+        else:
+            grouped = 1
+            group = (0, "", 0)
+        return (
+            0,
+            parent_key,
+            grouped,
+            group,
+            row.display_order or 0,
+            row.name or "",
+            row.id,
+        )
+
+    rows.sort(key=sort_key)
+    return _id_rank(rows)
 
 
 class ProductService:
@@ -527,8 +701,13 @@ class ProductService:
                 existing callers still work
             smart_sort: Use smart sorting (new → with image → popular → rest)
             sort: Explicit sort order (recommended, model, name-asc, name-desc,
-                featured); ignored when smart_sort is True. recommended is model
-                number order starting at RECOMMENDED_START_MODEL.
+                featured); ignored when smart_sort is True. recommended walks
+                parent categories (display_order, then name), then each
+                category's subcategories (display_order, then name), then
+                product display_order and name. Products with a category but
+                no subcategory stay in that category, after its subcategories.
+                Products with no category stay last. model is natural model
+                number order.
             featured_first: Put featured products ahead of the rest, then
                 apply the sort
             include_inactive: Include inactive products
@@ -696,9 +875,10 @@ class ProductService:
                 Chair.display_order,
                 Chair.name,
             )
-        elif sort in ("recommended", "model"):
-            start = RECOMMENDED_START_MODEL if sort == "recommended" else None
-            query = query.order_by(await _model_number_rank(db, query, start), Chair.id)
+        elif sort == "recommended":
+            query = query.order_by(await _recommended_catalog_rank(db, query), Chair.id)
+        elif sort == "model":
+            query = query.order_by(await _model_number_rank(db, query), Chair.id)
         elif sort == "name-asc":
             query = query.order_by(Chair.name.asc())
         elif sort == "name-desc":
@@ -1358,6 +1538,14 @@ class ProductService:
     async def get_related_products(
         db: AsyncSession, product_id: int, limit: int = 6
     ) -> List[Chair]:
+        """
+        Products to recommend alongside this one.
+
+        Same subcategory (primary or an extra chair_subcategories assignment).
+        Model number and keywords do not pull in other subcategories. With no
+        subcategory, the next grouping already on the product: its closest
+        category (a nested category when it has one), then its family.
+        """
         stmt = select(Chair).where(Chair.id == product_id)
         result = await db.execute(stmt)
         product = result.scalar_one_or_none()
@@ -1365,57 +1553,73 @@ class ProductService:
         if not product:
             raise ResourceNotFoundError(resource_type="Product", resource_id=product_id)
 
-        source_keywords = (
-            [str(k).strip().lower() for k in product.keywords if k]
-            if isinstance(product.keywords, list)
-            else []
+        subcategory_ids = await _assigned_ids(
+            db,
+            chair_subcategories.c.subcategory_id,
+            chair_subcategories.c.chair_id,
+            product.id,
+            product.subcategory_id,
         )
-        if not source_keywords:
-            return []
-
-        # Narrow candidates in SQL: only rows whose serialized keywords contain
-        # at least one source keyword (a superset of exact matches), and load
-        # just the columns needed for scoring instead of full ORM objects.
-        keywords_text = cast(Chair.keywords, String)
-        keyword_filter = or_(
-            *[keywords_text.ilike(f"%{kw}%") for kw in set(source_keywords)]
-        )
-        candidate_rows = (
-            await db.execute(
-                select(Chair.id, Chair.keywords, Chair.display_order, Chair.name)
-                .where(
-                    Chair.id != product_id,
-                    Chair.is_active == True,
-                    keyword_filter,
+        if subcategory_ids:
+            group = "subcategory"
+            membership = or_(*[_chair_in_subcategory(sid) for sid in subcategory_ids])
+        else:
+            category_ids = await _closest_category_ids(
+                db,
+                await _assigned_ids(
+                    db,
+                    chair_categories.c.category_id,
+                    chair_categories.c.chair_id,
+                    product.id,
+                    product.category_id,
+                ),
+            )
+            if category_ids:
+                group = "category"
+                membership = or_(*[_chair_in_category(cid) for cid in category_ids])
+            else:
+                family_ids = await _assigned_ids(
+                    db,
+                    chair_secondary_families.c.family_id,
+                    chair_secondary_families.c.chair_id,
+                    product.id,
+                    product.family_id,
                 )
-            )
-        ).all()
+                variation_family_ids = (
+                    await db.execute(
+                        select(variation_families.c.family_id)
+                        .select_from(variation_families)
+                        .join(
+                            ProductVariation,
+                            variation_families.c.variation_id == ProductVariation.id,
+                        )
+                        .where(ProductVariation.product_id == product.id)
+                    )
+                ).scalars().all()
+                for family_id in variation_family_ids:
+                    if family_id and family_id not in family_ids:
+                        family_ids.append(int(family_id))
+                if not family_ids:
+                    return []
+                group = "family"
+                membership = or_(*[_chair_in_family(fid) for fid in family_ids])
 
-        source_set = set(source_keywords)
-        scored = []
-        for row in candidate_rows:
-            c_keywords = (
-                [str(k).strip().lower() for k in row.keywords if k]
-                if isinstance(row.keywords, list)
-                else []
-            )
-            match_count = len(source_set & set(c_keywords))
-            if match_count > 0:
-                scored.append((row, match_count))
-
-        scored.sort(key=lambda x: (-x[1], x[0].display_order or 0, x[0].name or ""))
-        top_ids = [row.id for row, _ in scored[:limit]]
-        if not top_ids:
-            return []
-
-        # Load full products only for the winners, preserving score order
         result = await db.execute(
             select(Chair)
             .options(selectinload(Chair.category))
-            .where(Chair.id.in_(top_ids))
+            .where(
+                Chair.id != product_id,
+                Chair.is_active == True,
+                membership,
+            )
+            .order_by(Chair.display_order, Chair.name, Chair.id)
+            .limit(limit)
         )
-        by_id = {c.id: c for c in result.scalars().all()}
-        return [by_id[cid] for cid in top_ids if cid in by_id]
+        products = list(result.scalars().all())
+        logger.info(
+            f"Related products for {product_id}: {len(products)} via {group}"
+        )
+        return products
 
     # ========================================================================
     # Family & Subcategory Methods (NEW)

@@ -41,7 +41,7 @@ function useReadingTime(isOpen, title) {
  */
 const IMAGE_FILE = /\.(png|jpe?g|webp|gif|avif|svg)(\?|#|$)/i;
 
-const PDFViewerModal = ({ isOpen, onClose, fileUrl, fileName, fileType = 'PDF', layerClassName = 'z-[10000]' }) => {
+const PDFViewerModal = ({ isOpen, onClose, fileUrl, fileName, fileType = 'PDF', layerClassName = 'z-[10000]', actions = null }) => {
   useReadingTime(isOpen, fileName);
 
   useEffect(() => {
@@ -91,7 +91,8 @@ const PDFViewerModal = ({ isOpen, onClose, fileUrl, fileName, fileType = 'PDF', 
               {fileType}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
+            {actions}
             <button
               onClick={handleOpenInNewTab}
               className="p-2 text-dark-300 hover:text-primary-400 hover:bg-dark-800 rounded-lg transition-colors"

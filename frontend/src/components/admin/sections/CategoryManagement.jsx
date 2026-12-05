@@ -55,6 +55,17 @@ function compareValues(a, b, dir) {
   return mult * (String(va).localeCompare(String(vb), undefined, { numeric: true }) || 0);
 }
 
+function childDragId(parentId, subcat) {
+  return `child-${parentId}-${subcat.type || 'subcategory'}-${subcat.id}`;
+}
+
+function dragGroup(id) {
+  const text = String(id);
+  if (!text.startsWith('child-')) return 'category';
+  const parentId = text.split('-')[1];
+  return `child-${parentId}`;
+}
+
 function SortableTh({ label, sortKey, activeSortBy, sortDir, onSort, className = '' }) {
   if (sortKey == null) return <th className={className}>{label}</th>;
   const isActive = activeSortBy === sortKey;
@@ -75,6 +86,125 @@ import { useToast } from '../../../contexts/ToastContext';
 import { useAdminRefresh } from '../../../contexts/AdminRefreshContext';
 import DeleteGate from '../DeleteGate';
 import { apiErrorText } from '../formFeedback';
+
+function SortableSubcategoryRow({ subcat, parentId, index, dragDisabled, catSel, subSel, onEdit, onDelete }) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: childDragId(parentId, subcat), disabled: dragDisabled });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+  const selection = subcat.type === 'category' ? catSel : subSel;
+
+  return (
+    <tr
+      ref={setNodeRef}
+      style={style}
+      className={`cursor-pointer bg-dark-750/50 hover:bg-dark-700 transition-colors ${isDragging ? 'opacity-50 bg-dark-700 z-10' : ''} ${selection.isSelected(subcat.id) ? 'bg-primary-900/15' : ''}`}
+      onClick={openOnRowClick(() => onEdit(subcat))}
+    >
+      {/* Nested categories live in the categories table, subcategories in their own */}
+      <SelectCell
+        selection={selection}
+        id={subcat.id}
+        label={`Select ${subcat.name}`}
+        className="px-2 sm:px-3 py-3"
+      />
+      <td className="px-2 sm:px-3 py-3 align-top">
+        <div className="flex items-center gap-1 pl-4">
+          <span className="text-dark-500 font-mono text-xs tabular-nums w-6">{index}</span>
+          {!dragDisabled && (
+            <button
+              type="button"
+              className="p-1 rounded cursor-grab active:cursor-grabbing touch-none text-dark-400 hover:text-dark-200 hover:bg-dark-700"
+              {...attributes}
+              {...listeners}
+              aria-label={`Drag to reorder ${subcat.name}`}
+            >
+              <GripVertical className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </td>
+      <td className="px-6 py-3">
+        <div className="flex items-center gap-2 pl-8">
+          {subcat.icon_url ? (
+            <ResponsiveImage
+              sizes="32px"
+              fullResolution={false}
+              src={resolveImageUrl(subcat.icon_url)}
+              alt={subcat.name}
+              className="w-8 h-8 object-contain rounded-lg border border-dark-600"
+            />
+          ) : (
+            <div className="w-8 h-8 bg-dark-600 rounded-lg border border-dark-500 flex items-center justify-center">
+              <FolderTree className="w-4 h-4 text-dark-500" />
+            </div>
+          )}
+        </div>
+      </td>
+      <td className="px-6 py-3">
+        <div className="flex items-center gap-2">
+          <span className="text-dark-400 text-xs">└</span>
+          <div>
+            <div className="text-sm font-medium text-dark-200">{subcat.name}</div>
+            <div className="text-xs text-dark-500 mt-0.5">
+              {subcat.type === 'category' ? 'Nested category' : 'Subcategory'} · Order: {subcat.display_order}
+            </div>
+          </div>
+        </div>
+      </td>
+      <td className="px-6 py-3">
+        <code className="text-xs text-dark-400 bg-dark-700 px-2 py-1 rounded">/{subcat.slug}</code>
+      </td>
+      <td className="px-6 py-3">
+        <div className="text-xs text-dark-400 line-clamp-1 max-w-md">
+          {subcat.description || <span className="text-dark-500 italic">No description</span>}
+        </div>
+      </td>
+      <td className="px-6 py-3">
+        <span className="text-dark-600 text-xs">—</span>
+      </td>
+      <td className="px-6 py-3">
+        <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
+          subcat.is_active
+            ? 'bg-green-900/30 border border-green-800 text-green-400'
+            : 'bg-red-900/30 border border-red-800 text-red-400'
+        }`}>
+          {subcat.is_active ? 'Active' : 'Inactive'}
+        </span>
+        <BaseCustomizerBadge value={subcat.base_customizer} />
+      </td>
+      <td className="px-6 py-3">
+        <div className="flex items-center justify-end gap-2">
+          <button
+            onClick={() => onEdit(subcat)}
+            className="p-1.5 text-primary-400 hover:bg-primary-900/20 rounded-lg transition-colors"
+            title="Edit subcategory"
+          >
+            <Edit2 className="w-3.5 h-3.5" />
+          </button>
+          <DeleteGate>
+          <button
+            onClick={() => onDelete(subcat)}
+            className="p-1.5 text-red-400 hover:bg-red-900/20 rounded-lg transition-colors"
+            title="Delete subcategory"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+          </DeleteGate>
+        </div>
+      </td>
+    </tr>
+  );
+}
 
 function SortableCategoryRow({ category, index, isExpanded, hasSubcategories, onToggle, getSubcategoryCount, getCategoryName, handleEdit, handleDelete, handleCreateSubcategory, handleEditSubcategory, handleDeleteSubcategory, expandedCategories, dragDisabled, catSel, subSel }) {
   const {
@@ -209,91 +339,23 @@ function SortableCategoryRow({ category, index, isExpanded, hasSubcategories, on
           </div>
         </td>
       </tr>
-      {hasSubcategories && isExpanded && category.subcategories.map((subcat) => (
-        <tr
-          key={`sub-${subcat.id}`}
-          className={`cursor-pointer bg-dark-750/50 hover:bg-dark-700 transition-colors ${(subcat.type === 'category' ? catSel : subSel).isSelected(subcat.id) ? 'bg-primary-900/15' : ''}`}
-          onClick={openOnRowClick(() => handleEditSubcategory(subcat))}
-        >
-          {/* Nested categories live in the categories table, subcategories in their own */}
-          <SelectCell
-            selection={subcat.type === 'category' ? catSel : subSel}
-            id={subcat.id}
-            label={`Select ${subcat.name}`}
-            className="px-2 sm:px-3 py-3"
-          />
-          <td className="px-6 py-3" />
-          <td className="px-6 py-3">
-            <div className="flex items-center gap-2 pl-8">
-              {subcat.icon_url ? (
-                <ResponsiveImage 
-                  sizes="32px"
-                  fullResolution={false}
-                  src={resolveImageUrl(subcat.icon_url)} 
-                  alt={subcat.name}
-                  className="w-8 h-8 object-contain rounded-lg border border-dark-600"
-                />
-              ) : (
-                <div className="w-8 h-8 bg-dark-600 rounded-lg border border-dark-500 flex items-center justify-center">
-                  <FolderTree className="w-4 h-4 text-dark-500" />
-                </div>
-              )}
-            </div>
-          </td>
-          <td className="px-6 py-3">
-            <div className="flex items-center gap-2">
-              <span className="text-dark-400 text-xs">└</span>
-              <div>
-                <div className="text-sm font-medium text-dark-200">{subcat.name}</div>
-                <div className="text-xs text-dark-500 mt-0.5">
-                  {subcat.type === 'category' ? 'Nested category' : 'Subcategory'} · Order: {subcat.display_order}
-                </div>
-              </div>
-            </div>
-          </td>
-          <td className="px-6 py-3">
-            <code className="text-xs text-dark-400 bg-dark-700 px-2 py-1 rounded">/{subcat.slug}</code>
-          </td>
-          <td className="px-6 py-3">
-            <div className="text-xs text-dark-400 line-clamp-1 max-w-md">
-              {subcat.description || <span className="text-dark-500 italic">No description</span>}
-            </div>
-          </td>
-          <td className="px-6 py-3">
-            <span className="text-dark-600 text-xs">—</span>
-          </td>
-          <td className="px-6 py-3">
-            <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
-              subcat.is_active
-                ? 'bg-green-900/30 border border-green-800 text-green-400'
-                : 'bg-red-900/30 border border-red-800 text-red-400'
-            }`}>
-              {subcat.is_active ? 'Active' : 'Inactive'}
-            </span>
-            <BaseCustomizerBadge value={subcat.base_customizer} />
-          </td>
-          <td className="px-6 py-3">
-            <div className="flex items-center justify-end gap-2">
-              <button
-                onClick={() => handleEditSubcategory(subcat)}
-                className="p-1.5 text-primary-400 hover:bg-primary-900/20 rounded-lg transition-colors"
-                title="Edit subcategory"
-              >
-                <Edit2 className="w-3.5 h-3.5" />
-              </button>
-              <DeleteGate>
-              <button
-                onClick={() => handleDeleteSubcategory(subcat)}
-                className="p-1.5 text-red-400 hover:bg-red-900/20 rounded-lg transition-colors"
-                title="Delete subcategory"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-              </DeleteGate>
-            </div>
-          </td>
-        </tr>
-      ))}
+      {hasSubcategories && isExpanded && (
+        <SortableContext items={category.subcategories.map((subcat) => childDragId(category.id, subcat))} strategy={verticalListSortingStrategy}>
+          {category.subcategories.map((subcat, subIndex) => (
+            <SortableSubcategoryRow
+              key={childDragId(category.id, subcat)}
+              subcat={subcat}
+              parentId={category.id}
+              index={subIndex}
+              dragDisabled={dragDisabled}
+              catSel={catSel}
+              subSel={subSel}
+              onEdit={handleEditSubcategory}
+              onDelete={handleDeleteSubcategory}
+            />
+          ))}
+        </SortableContext>
+      )}
     </React.Fragment>
   );
 }
@@ -610,13 +672,72 @@ const CategoryManagement = () => {
     [fetchCategories, toast]
   );
 
+  const handleReorderChildren = useCallback(
+    async (categoryId, ordered) => {
+      const order = ordered.map((item, index) => ({
+        id: item.id,
+        type: item.type === 'category' ? 'category' : 'subcategory',
+        display_order: index,
+      }));
+      try {
+        await apiClient.post(`/api/v1/admin/categories/${categoryId}/children/reorder`, { order });
+        toast.success('Display order updated');
+        fetchCategories();
+      } catch (err) {
+        toast.error(apiErrorText(err, 'Failed to update order'));
+        throw err;
+      }
+    },
+    [fetchCategories, toast]
+  );
+
+  const collisionDetection = useCallback((args) => {
+    const group = dragGroup(args.active.id);
+    return closestCenter({
+      ...args,
+      droppableContainers: args.droppableContainers.filter(
+        (container) => dragGroup(container.id) === group
+      ),
+    });
+  }, []);
+
   const onDragEnd = useCallback(
     (event) => {
       if (sortBy !== 'display_order') return;
       const { active, over } = event;
       if (!over || active.id === over.id) return;
-      const oldIndex = sortedTopLevel.findIndex(c => String(c.id) === active.id);
-      const newIndex = sortedTopLevel.findIndex(c => String(c.id) === over.id);
+      const activeId = String(active.id);
+      const overId = String(over.id);
+      if (activeId.startsWith('child-')) {
+        if (dragGroup(activeId) !== dragGroup(overId)) return;
+        const parent = sortedTopLevel.find((c) =>
+          (c.subcategories || []).some((s) => childDragId(c.id, s) === activeId)
+        );
+        if (!parent) return;
+        const children = parent.subcategories || [];
+        const oldIndex = children.findIndex((s) => childDragId(parent.id, s) === activeId);
+        const newIndex = children.findIndex((s) => childDragId(parent.id, s) === overId);
+        if (oldIndex === -1 || newIndex === -1) return;
+        const reordered = arrayMove(children, oldIndex, newIndex);
+        const ranks = new Map(reordered.map((s, i) => [childDragId(parent.id, s), i]));
+        setCategories((prev) => prev.map((c) => {
+          if (c.id !== parent.id) return c;
+          const subcategories = (c.subcategories || []).map((s) => (
+            ranks.has(childDragId(c.id, s))
+              ? { ...s, display_order: ranks.get(childDragId(c.id, s)) }
+              : s
+          ));
+          subcategories.sort(
+            (a, b) => (a.display_order ?? 0) - (b.display_order ?? 0)
+              || String(a.name || '').localeCompare(String(b.name || ''))
+          );
+          return { ...c, subcategories };
+        }));
+        handleReorderChildren(parent.id, reordered).catch(() => fetchCategories());
+        return;
+      }
+      const oldIndex = sortedTopLevel.findIndex(c => String(c.id) === activeId);
+      const newIndex = sortedTopLevel.findIndex(c => String(c.id) === overId);
       if (oldIndex === -1 || newIndex === -1) return;
       const reordered = arrayMove(topLevelCategories, oldIndex, newIndex);
       setCategories(prev => {
@@ -626,7 +747,7 @@ const CategoryManagement = () => {
       });
       handleReorder(reordered).catch(() => fetchCategories());
     },
-    [sortBy, topLevelCategories, sortedTopLevel, handleReorder, fetchCategories]
+    [sortBy, topLevelCategories, sortedTopLevel, handleReorder, handleReorderChildren, fetchCategories]
   );
 
   if (loading && (categoryParam != null || subcategoryParam != null) && editingCategory === null) {
@@ -652,7 +773,7 @@ const CategoryManagement = () => {
       <AdminPageHeader
         eyebrow="Products"
         title="Categories"
-        description="Manage product categories with subcategories and images"
+        description="Drag categories, then expand one and drag its subcategories. That order is the catalog Recommended sort."
         actions={
           <Button
             onClick={handleCreate}
@@ -761,7 +882,7 @@ const CategoryManagement = () => {
           )
         ) : (
           <div className="overflow-x-auto -mx-4 sm:mx-0">
-            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+            <DndContext sensors={sensors} collisionDetection={collisionDetection} onDragEnd={onDragEnd}>
               <table className="w-full min-w-[800px]">
                 <thead>
                   <tr className="border-b border-dark-700">

@@ -85,6 +85,17 @@ export const downloadProductIndex = async (includeInactive = false) => {
   saveBlob(blob, `Eagle Chair Product Index ${today()}.pdf`);
 };
 
+/** Filtered register table. format is 'xlsx' or 'pdf'. productIds are already chosen. */
+export const downloadRegisterExport = async (format, productIds) => {
+  const blob = await apiClient.post(
+    `${EXPORTS}/register`,
+    { format, product_ids: productIds },
+    { responseType: 'blob', ...RENDER_OPTIONS }
+  );
+  const ext = format === 'pdf' ? 'pdf' : 'xlsx';
+  saveBlob(blob, `Eagle Chair Product Register ${today()}.${ext}`);
+};
+
 // Product register
 export const getRegister = () => apiClient.get(REGISTER);
 export const bulkUpdateProducts = (body) => apiClient.post(`${REGISTER}/bulk`, body);

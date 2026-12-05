@@ -115,8 +115,9 @@ export const notifyAdminWrite = (config, data) => {
   if (!MUTATING_METHODS.has(method)) return;
   const url = config.url || '';
   if (!ADMIN_WRITE_PATHS.some((p) => url.includes(p))) return;
-  // Uploads, AI chat and Catalog Builder traffic (previews are POSTs) don't change published content
-  if (/\/upload|\/ai\/|\/catalog-builder\//.test(url)) return;
+  // Uploads, AI chat, Catalog Builder and product exports (POSTs that only
+  // render a file) don't change published content
+  if (/\/upload|\/ai\/|\/catalog-builder\/|\/exports\//.test(url)) return;
 
   if (url.includes('/cms-admin/') && isPublishFailed(data)) {
     notifyPublishFailed(url);

@@ -173,7 +173,9 @@ _GATED_SECTIONS = {
 }
 
 # Writes that only render or read
-_READ_ONLY_WRITES = re.compile(r"^catalog-builder/(preview|export|suggest-pages)$")
+_READ_ONLY_WRITES = re.compile(
+    r"^(?:catalog-builder/(?:preview|export|suggest-pages)|exports/register)$"
+)
 
 # The admin's own AI chats, memory and declined proposals - a personal
 # workspace. Applying proposals changes the catalog; training docs are

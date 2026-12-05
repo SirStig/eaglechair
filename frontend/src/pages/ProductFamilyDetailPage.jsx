@@ -15,6 +15,8 @@ import logger from '../utils/logger';
 import { trackDownload } from '../utils/analytics';
 import PdfPreviewButton from '../components/ui/PdfPreviewButton';
 import { useUrlState } from '../hooks/useUrlState';
+import AdminEditLink from '../components/admin/ui/AdminEditLink';
+import { familyAdminEdit } from '../components/admin/ui/adminEditUrl';
 
 const CONTEXT = 'ProductFamilyDetailPage';
 
@@ -151,6 +153,7 @@ const ProductFamilyDetailPage = () => {
                 <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-3 text-slate-800">
                   {family.name}
                 </h1>
+                <AdminEditLink to={familyAdminEdit(family)?.href} label="Edit Family" className="mb-3" />
                 {family.category_name && (
                   <p className="text-lg text-slate-600 mb-4">
                     Category: <span className="font-medium">{family.category_name}</span>

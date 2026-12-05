@@ -9,6 +9,8 @@ import ProductCarousel from '../components/ui/ProductCarousel';
 import QuickViewModal from '../components/ui/QuickViewModal';
 import VariationImageDisclaimer from '../components/ui/VariationImageDisclaimer';
 import EditableWrapper from '../components/admin/EditableWrapper';
+import AdminEditLink from '../components/admin/ui/AdminEditLink';
+import { productAdminEdit } from '../components/admin/ui/adminEditUrl';
 import SEOHead from '../components/SEOHead';
 import { shareImageUrl } from '../config/site';
 import { productSeo } from '../utils/seoSchema';
@@ -524,6 +526,7 @@ const ProductDetailPage = () => {
               >
                 <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-800 mb-3">{product.name}</h1>
               </EditableWrapper>
+              <AdminEditLink to={productAdminEdit(product)?.href} label="Edit Product" className="mb-4" />
 
               {/* Model Number */}
               {product.model_number && (

@@ -470,10 +470,13 @@ async def get_products(
 
     Default ordering (smart_sort=false) also deprioritizes products without images.
 
-    **Model number sorts:** sort=model is natural model number order;
-    sort=recommended is the same but starts at the 6000-series chairs
-    (tables and bases last). featured_first=true puts featured products
-    ahead of any sort.
+    **Sorts:** sort=model is natural model number order. sort=recommended
+    walks parent categories in their display order (then name), then each
+    category's subcategories in their display order (then name), then
+    product display order and name. A product with a category but no
+    subcategory stays in that category, after its subcategorized products.
+    Products with no category stay last. featured_first=true puts featured
+    products ahead of any sort.
     """
     # Company pricing tiers change prices, so only anonymous responses are cached
     cacheable = company is None
@@ -1366,7 +1369,7 @@ async def get_product_images(
     "/products/{product_id}/related",
     response_model=list[ChairResponse],
     summary="Get related products",
-    description="Get related products based on family and category"
+    description="Related products in the same subcategory; category, then family, when it has none"
 )
 async def get_related_products(
     product_id: int,
@@ -1376,10 +1379,12 @@ async def get_related_products(
 ):
     """
     Get related products.
-    
+
     **Public endpoint** - No authentication required.
-    
-    Returns products from the same family or category.
+
+    Same subcategory as this product. With no subcategory, the same category
+    (a nested category when that is the tighter grouping), then the same family.
+    Model number is not used.
     """
     logger.info(f"Fetching related products for product {product_id}")
     

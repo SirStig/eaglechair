@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { Plus, Pencil, Trash2, Search, ExternalLink } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Plus, Pencil, Trash2, Search, Eye } from 'lucide-react';
 import EditModal from '../EditModal';
 import ConfirmModal from '../../ui/ConfirmModal';
 import Button from '../../ui/Button';
@@ -349,16 +350,14 @@ const LegalDocumentManagement = () => {
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1">
                             {publicView && (
-                              <a
-                                href={publicView.href}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                              <Link
+                                to={publicView.href}
                                 className="rounded-md p-2 text-dark-100 transition-colors hover:bg-dark-700 hover:text-dark-50"
                                 title={publicView.label}
                                 aria-label={`${publicView.label}: ${doc.title}`}
                               >
-                                <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                              </a>
+                                <Eye className="h-4 w-4" aria-hidden="true" />
+                              </Link>
                             )}
                             <button
                               type="button"

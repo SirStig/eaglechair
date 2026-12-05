@@ -302,6 +302,34 @@ class TestProductExports:
         assert "Lobo Side Chair" in text and "3506.Bl" in text
         assert "(inactive)" in text
 
+    async def test_register_export_table(self, async_client, as_role, lobo):
+        as_role(AdminRole.VIEWER)
+        side = lobo["side"].id
+        response = await async_client.post(
+            f"{BASE}/exports/register", json={"format": "xlsx", "product_ids": [side]}, headers=UA
+        )
+        assert response.status_code == 200, response.text
+        assert "spreadsheet" in response.headers["content-type"]
+        wb = load_workbook(io.BytesIO(response.content))
+        rows = list(wb["Register"].iter_rows(values_only=True))
+        assert rows[0] == ("Model", "Name", "Family", "Category", "Variations", "Status", "Missing")
+        assert rows[1][0] == "3506 CR"
+        assert rows[1][1] == "Lobo Side Chair"
+        assert rows[1][5] == "Active"
+        assert all(r[0] != "4506" for r in rows[1:])
+
+        pdf = await async_client.post(
+            f"{BASE}/exports/register",
+            json={"format": "pdf", "product_ids": [side, lobo["stool"].id]},
+            headers=UA,
+        )
+        assert pdf.status_code == 200, pdf.text
+        assert pdf.headers["content-type"] == "application/pdf"
+        text = "".join(page.get_text() for page in fitz.open("pdf", pdf.content))
+        assert "Product Register" in text
+        assert "Lobo Side Chair" in text and "Lobo Barstool" in text
+        assert "Inactive" in text and "Model" in text
+
 
 @pytest.mark.integration
 @pytest.mark.admin

@@ -13,6 +13,8 @@ import { useUrlState, useSetUrlParams } from '../hooks/useUrlState';
 import { useToast } from '../contexts/ToastContext';
 import { buildProductUrl, formatPrice, getProductImage, resolveImageUrl, variationHasOwnImage } from '../utils/apiHelpers';
 import logger from '../utils/logger';
+import AdminEditLink from '../components/admin/ui/AdminEditLink';
+import { barstoolAdminEdit } from '../components/admin/ui/adminEditUrl';
 
 const CONTEXT = 'BarstoolCustomizePage';
 
@@ -358,6 +360,7 @@ const BarstoolCustomizePage = () => {
           <header>
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary-700">Change the base</p>
             <h1 className="font-serif text-3xl font-bold text-slate-800">{product.name}</h1>
+            <AdminEditLink to={barstoolAdminEdit(product)?.href} label="Edit Customizer" className="mt-2" />
             {product.model_number && <p className="mt-1 text-slate-600">Model {product.model_number}</p>}
             {selections.length > 0 && (
               <ul className="mt-3 flex flex-wrap gap-2">

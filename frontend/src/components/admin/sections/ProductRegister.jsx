@@ -15,6 +15,8 @@ import { useAdminRefresh } from '../../../contexts/AdminRefreshContext';
 import {
   downloadProductIndex, downloadProductsExcel, getRegister, updateProduct, updateVariation,
 } from '../../../services/catalogToolsService';
+import RegisterExportDialog from './RegisterExportDialog';
+import { filterRegisterProducts, modelLabel } from './registerFilters';
 import apiClient from '../../../config/apiClient';
 import { AdminPage, AdminPageHeader } from '../ui/AdminPage';
 import useBulkSelection, { useExclusiveSelections } from '../../../hooks/useBulkSelection';
@@ -25,13 +27,12 @@ import { ACTIVE_ACTIONS, retiredBy } from '../bulk/bulkActions';
 import useMaterialLists from '../../../hooks/useMaterialLists';
 import { productBulkActions, variationBulkActions } from './productBulkActions';
 import { useUrlState } from '../../../hooks/useUrlState';
-import useProductTaxonomy, { categoryTreeIds } from '../../../hooks/useProductTaxonomy';
+import useProductTaxonomy from '../../../hooks/useProductTaxonomy';
 import ProductTaxonomyFilters from './ProductTaxonomyFilters';
 
 const PAGE_SIZE = 100;
 const INPUT = 'px-3 py-2 bg-dark-700 border border-dark-600 rounded-lg text-sm text-dark-50 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none';
 
-const modelLabel = (p) => [p.model_number, p.model_suffix].filter(Boolean).join(' ');
 const categoryLabel = (p) => [p.parent_category_name, p.category_name].filter(Boolean).join(' / ');
 const errorText = (error, fallback) => apiErrorText(error, fallback);
 
@@ -114,7 +115,7 @@ const EditableText = ({ value, onSave, className = '', placeholder = '—' }) =>
 /**
  * Product Register - the master list of every product and variation,
  * active or not, with data-quality flags, quick edits, bulk changes and
- * exports of the whole product base (Excel workbook, product index PDF).
+ * exports of the whole product base, and a filtered register export.
  */
 const ProductRegister = () => {
   const toast = useToast();
@@ -148,6 +149,8 @@ const ProductRegister = () => {
   const [supplierLinks, setSupplierLinks] = useState([]);
   const [busy, setBusy] = useState(null);
   const [includeInactive, setIncludeInactive] = useState(true);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportKey, setExportKey] = useState(0);
 
   const load = useCallback(async () => {
     try {
@@ -167,31 +170,15 @@ const ProductRegister = () => {
       .catch(() => {});
   }, []);
 
-  // Category matches the product's primary or extra listings, nested categories included
-  const categoryIds = useMemo(
-    () => (Number(categoryFilter) ? categoryTreeIds(taxonomy.categories, Number(categoryFilter)) : null),
-    [categoryFilter, taxonomy.categories]
-  );
-
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    const listed = (ids, filter) => (filter === 'none' ? !ids.length : ids.includes(Number(filter)));
-    return data.products.filter((p) => {
-      if (status === 'active' && !p.is_active) return false;
-      if (status === 'inactive' && p.is_active) return false;
-      if (familyFilter && !listed(p.family_ids || [], familyFilter)) return false;
-      if (categoryIds && !(p.category_ids || []).some((id) => categoryIds.has(id))) return false;
-      if (subcategoryFilter && !listed(p.subcategory_ids || [], subcategoryFilter)) return false;
-      if (issueFilter === 'any' ? !p.issues.length : issueFilter && !p.issues.includes(issueFilter)) return false;
-      if (!term) return true;
-      return (
-        modelLabel(p).toLowerCase().includes(term)
-        || p.name.toLowerCase().includes(term)
-        || (p.family_name || '').toLowerCase().includes(term)
-        || p.variations.some((v) => (v.sku || '').toLowerCase().includes(term) || (v.name || '').toLowerCase().includes(term))
-      );
-    });
-  }, [data.products, search, status, familyFilter, categoryIds, subcategoryFilter, issueFilter]);
+  const filtered = useMemo(() => filterRegisterProducts(data.products, {
+    search,
+    status,
+    family: familyFilter,
+    category: categoryFilter,
+    subcategory: subcategoryFilter,
+    issue: issueFilter,
+    categories: taxonomy.categories,
+  }), [data.products, search, status, familyFilter, categoryFilter, subcategoryFilter, issueFilter, taxonomy.categories]);
 
   const stats = useMemo(() => ({
     products: data.products.length,
@@ -310,6 +297,14 @@ const ProductRegister = () => {
             <Button size="sm" variant="outline" onClick={() => runExport('index')} disabled={!!busy}>
               {busy === 'index' ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileText className="w-4 h-4 mr-2" />}
               Product Index PDF
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => { setExportKey((n) => n + 1); setExportOpen(true); }}
+              disabled={!!busy}
+            >
+              <Download className="w-4 h-4 mr-2" />
+              Export…
             </Button>
           </>
         }
@@ -537,8 +532,27 @@ const ProductRegister = () => {
         </div>
       </Card>
       <p className="text-xs text-dark-400 flex items-center gap-1">
-        <Download className="w-3 h-3" /> Exports always cover the whole product base, not just the filtered rows.
+        <Download className="w-3 h-3" /> Excel and the product index cover the whole product base. Export… starts from the filters on this page.
       </p>
+      {exportOpen && (
+        <RegisterExportDialog
+          key={exportKey}
+          products={data.products}
+          taxonomy={taxonomy}
+          families={data.families}
+          issueLabels={data.issue_labels}
+          initialFilters={{
+            search,
+            status,
+            family: familyFilter,
+            category: categoryFilter,
+            subcategory: subcategoryFilter,
+            issue: issueFilter,
+            includeInactive: status !== 'active',
+          }}
+          onClose={() => setExportOpen(false)}
+        />
+      )}
 
       <BulkActionBar selection={selection} permanentDelete={{ isRetired: retiredBy(filtered) }} resource="products" noun="product" actions={productActions} onDone={load} />
       <BulkActionBar

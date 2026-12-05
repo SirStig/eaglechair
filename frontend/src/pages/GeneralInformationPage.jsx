@@ -5,6 +5,8 @@ import SEOHead from '../components/SEOHead';
 import { SEO } from '../config/seoConfig';
 import useLegalDocuments from '../hooks/useLegalDocuments';
 import { LegalPageError, LegalPageLoading, LegalPageMessage } from '../components/legal/LegalPageStatus';
+import AdminEditLink from '../components/admin/ui/AdminEditLink';
+import { legalAdminEdit } from '../components/admin/ui/adminEditUrl';
 
 const scrollBehavior = () =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -125,7 +127,9 @@ const GeneralInformationPage = () => {
           >
 
             <div className="space-y-8">
-              {documents.map((doc, index) => (
+              {documents.map((doc, index) => {
+                const edit = legalAdminEdit(doc);
+                return (
                 <m.section
                   key={doc.id}
                   id={doc.slug}
@@ -139,6 +143,9 @@ const GeneralInformationPage = () => {
                       <h2 className="text-2xl font-bold text-dark-50 mb-2">
                         {doc.title}
                       </h2>
+                      {edit && (
+                        <AdminEditLink to={edit.href} label={edit.label} tone="dark" className="mb-2" />
+                      )}
                       {(doc.short_description || doc.shortDescription) && (
                         <p className="text-primary-500 text-sm">
                           {doc.short_description || doc.shortDescription}
@@ -173,7 +180,8 @@ const GeneralInformationPage = () => {
                     </button>
                   </div>
                 </m.section>
-              ))}
+                );
+              })}
             </div>
 
             {/* Footer CTA */}

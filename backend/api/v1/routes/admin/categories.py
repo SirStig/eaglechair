@@ -5,7 +5,7 @@ Admin-only endpoints for managing categories and subcategories
 """
 
 import logging
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
@@ -37,6 +37,16 @@ class ReorderItem(BaseModel):
 
 class ReorderBody(BaseModel):
     order: List[ReorderItem]
+
+
+class ChildReorderItem(BaseModel):
+    id: int
+    type: Literal["category", "subcategory"]
+    display_order: int
+
+
+class ChildReorderBody(BaseModel):
+    order: List[ChildReorderItem]
 
 
 def _category_dict(category: Category, children: List[dict]) -> dict:
@@ -382,6 +392,44 @@ async def batch_reorder_categories(
             category.display_order = item.display_order
     await db.commit()
     await export_content_after_update('categories', db)
+    return {"message": "Order updated", "count": len(body.order)}
+
+
+@router.post(
+    "/{category_id}/children/reorder",
+    summary="Reorder a category's subcategories (Admin)",
+    description="Set display_order for nested categories and product subcategories",
+)
+async def reorder_category_children(
+    category_id: int,
+    body: ChildReorderBody,
+    admin: AdminUser = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Write the admin drag order for one category's children. Admin only."""
+    parent = (
+        await db.execute(select(Category).where(Category.id == category_id))
+    ).scalar_one_or_none()
+    if not parent:
+        raise HTTPException(status_code=404, detail=f"Category {category_id} not found")
+
+    logger.info(f"Admin {admin.username} reordering children of category {category_id}")
+    for item in body.order:
+        if item.type == "subcategory":
+            stmt = select(ProductSubcategory).where(
+                ProductSubcategory.id == item.id,
+                ProductSubcategory.category_id == category_id,
+            )
+        else:
+            stmt = select(Category).where(
+                Category.id == item.id,
+                Category.parent_id == category_id,
+            )
+        child = (await db.execute(stmt)).scalar_one_or_none()
+        if child:
+            child.display_order = item.display_order
+    await db.commit()
+    await export_content_after_update("categories", db)
     return {"message": "Order updated", "count": len(body.order)}
 
 

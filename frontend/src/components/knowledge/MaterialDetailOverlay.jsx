@@ -9,6 +9,8 @@ import ResponsiveImage from '../ui/ResponsiveImage';
 import SwatchImage from '../ui/SwatchImage';
 import { resolveImageUrl } from '../../utils/apiHelpers';
 import { trackMaterialView } from '../../utils/analytics';
+import AdminEditLink from '../admin/ui/AdminEditLink';
+import { materialAdminEdit } from '../admin/ui/adminEditUrl';
 
 const navBtn =
   'flex items-center justify-center w-10 h-10 rounded-full border border-cream-300 bg-white text-slate-700 hover:border-primary-500 hover:text-primary-700 disabled:opacity-40 disabled:pointer-events-none transition-colors';
@@ -70,6 +72,7 @@ const MaterialDetailOverlay = ({ items, index, onIndexChange, onClose }) => {
   }, [isOpen, index, hasPrev, hasNext, onClose, onIndexChange]);
 
   const image = item?.images[imageIdx] || item?.images[0];
+  const edit = item ? materialAdminEdit(item.materialType, item.id) : null;
 
   const content = (
     <AnimatePresence>
@@ -186,6 +189,7 @@ const MaterialDetailOverlay = ({ items, index, onIndexChange, onClose }) => {
                 <h2 id="material-detail-title" className="text-2xl font-bold text-slate-800 leading-tight mt-1">
                   {item.title}
                 </h2>
+                {edit && <AdminEditLink to={edit.href} label={edit.label} className="mt-1" />}
                 {item.code && <p className="text-sm font-mono text-primary-700 mt-1">{item.code}</p>}
 
                 {item.badges.length > 0 && (

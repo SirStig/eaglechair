@@ -1,6 +1,8 @@
 import { Eye, Download } from 'lucide-react';
 import CatalogCoverImage from '../ui/CatalogCoverImage';
 import PDFViewerModal from '../ui/PDFViewerModal';
+import AdminEditLink from '../admin/ui/AdminEditLink';
+import { catalogAdminEdit } from '../admin/ui/adminEditUrl';
 import { formatFileSize, resolveFileUrl } from '../../utils/apiHelpers';
 import { formatCatalogType, getCatalogType } from '../../utils/catalogTypes';
 import { trackDownload } from '../../utils/analytics';
@@ -62,6 +64,7 @@ const DocumentList = ({ documents, variant = 'list', showType = false }) => {
   const [docId, setDocId] = useUrlState('doc', null);
   const viewing = docId == null ? null : documents.find((d) => String(d.id) === docId) || null;
   const setViewing = (doc) => setDocId(doc ? String(doc.id) : null, { push: !!doc });
+  const edit = viewing ? catalogAdminEdit(viewing) : null;
 
   return (
     <>
@@ -119,6 +122,7 @@ const DocumentList = ({ documents, variant = 'list', showType = false }) => {
           fileUrl={fileUrlOf(viewing)}
           fileName={viewing.title}
           fileType="PDF"
+          actions={edit ? <AdminEditLink to={edit.href} label={edit.label} tone="dark" /> : null}
         />
       )}
     </>

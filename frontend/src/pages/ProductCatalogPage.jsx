@@ -29,6 +29,8 @@ import {
   isNestedCategoryChild,
 } from '../utils/categoryTree';
 import { trackFilter } from '../utils/analytics';
+import AdminEditLink from '../components/admin/ui/AdminEditLink';
+import { categoryPageAdminEdit } from '../components/admin/ui/adminEditUrl';
 
 const CONTEXT = 'ProductCatalogPage';
 // The products API caps per_page at 100, so "See all" fetches 100-item pages
@@ -589,6 +591,14 @@ const ProductCatalogPage = () => {
     ].filter(Boolean);
   }, [categories, filters.category_ids, filters.subcategory_ids]);
 
+  const catalogEdit = categoryPageAdminEdit({
+    categorySlug: categoryParam,
+    subcategorySlug: subcategoryParam,
+    category: activeCategory,
+    subcategory: activeSubcategory,
+    nestedCategory: activeNestedCategory?.category,
+  });
+
   const pageTitle =
     activeSubcategory?.name ||
     activeCategory?.name ||
@@ -667,6 +677,9 @@ const ProductCatalogPage = () => {
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-2 text-slate-800">
             {pageTitle}
           </h1>
+          {catalogEdit && (
+            <AdminEditLink to={catalogEdit.href} label={catalogEdit.label} className="mb-2" />
+          )}
           {(activeSubcategory?.description || activeCategory?.description) && (
             <p className="text-base sm:text-lg text-slate-600">
               {activeSubcategory?.description || activeCategory?.description}

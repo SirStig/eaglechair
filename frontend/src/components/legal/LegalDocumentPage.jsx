@@ -4,6 +4,8 @@ import SEOHead from '../SEOHead';
 import useLegalDocuments from '../../hooks/useLegalDocuments';
 import { findLegalDocument } from '../../utils/legalDocumentsLoader';
 import { LegalPageError, LegalPageLoading, LegalPageMessage } from './LegalPageStatus';
+import AdminEditLink from '../admin/ui/AdminEditLink';
+import { legalAdminEdit } from '../admin/ui/adminEditUrl';
 
 /**
  * Single legal document page (Terms, Privacy). The document is matched by
@@ -28,6 +30,7 @@ const LegalDocumentPage = ({ seo, type, slug, name, related }) => {
   } else {
     const shortDescription = doc.shortDescription || doc.short_description;
     const effectiveDate = doc.effectiveDate || doc.effective_date;
+    const edit = legalAdminEdit(doc);
     body = (
       <m.div
         initial={{ opacity: 0, y: 12 }}
@@ -41,6 +44,9 @@ const LegalDocumentPage = ({ seo, type, slug, name, related }) => {
           </Link>
 
           <h1 className="text-4xl font-bold text-dark-50 mb-4">{doc.title}</h1>
+          {edit && (
+            <AdminEditLink to={edit.href} label={edit.label} tone="dark" className="mb-4" />
+          )}
           {shortDescription && <p className="text-dark-300 mb-8">{shortDescription}</p>}
 
           {effectiveDate && (
